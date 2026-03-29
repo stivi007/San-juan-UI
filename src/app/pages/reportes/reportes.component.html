@@ -1,0 +1,263 @@
+<div class="dashboard-container">
+  <!-- Sidebar -->
+  <aside class="sidebar" [class.collapsed]="isSidebarCollapsed">
+    <div class="sidebar-header">
+      <div class="brand">
+        <i class="bi bi-shop brand-icon"></i>
+        <span class="brand-text" *ngIf="!isSidebarCollapsed">Distribuidora San Juan</span>
+      </div>
+    </div>
+
+    <div class="search-container" *ngIf="!isSidebarCollapsed">
+      <i class="bi bi-search search-icon"></i>
+      <input type="text" placeholder="Buscar..." class="search-input">
+    </div>
+    <div class="usuarios-btn"
+      (click)="navigate('rrhh/empleados')"
+      *ngIf="currentUser?.rol === 'ADMIN' || currentUser?.rol === 'RRHH'">
+      <i class="bi bi-person-badge"></i>
+      <span *ngIf="!isSidebarCollapsed">Usuarios</span>
+    </div>
+
+    <nav class="sidebar-nav">
+      <div class="nav-section" *ngFor="let item of menuItems">
+        <div class="nav-item" [class.expanded]="isMenuExpanded(item.label)" (click)="toggleMenu(item.label)">
+          <div class="nav-item-content">
+            <i class="bi {{ item.icon }} nav-icon"></i>
+            <span class="nav-label" *ngIf="!isSidebarCollapsed">{{ item.label }}</span>
+          </div>
+        </div>
+        <div class="submenu" *ngIf="item.children && isMenuExpanded(item.label) && !isSidebarCollapsed">
+          <div class="submenu-item" *ngFor="let child of item.children" (click)="navigate(child.route)">
+            <i class="bi {{ child.icon }} submenu-icon"></i>
+            <span class="submenu-label">{{ child.label }}</span>
+          </div>
+        </div>
+      </div>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="user-profile">
+        <div class="user-avatar">
+          {{ currentUser?.nombre?.charAt(0) }}{{ currentUser?.apellido?.charAt(0) }}
+        </div>
+        <div class="user-info" *ngIf="!isSidebarCollapsed && currentUser">
+          <p class="user-name">{{ currentUser.nombre }} {{ currentUser.apellido }}</p>
+          <p class="user-role">{{ currentUser.rol }}</p>
+        </div>
+      </div>
+      <button class="logout-btn" (click)="logout()" [title]="isSidebarCollapsed ? 'Cerrar Sesión' : ''">
+        <i class="bi bi-box-arrow-right logout-icon"></i>
+        <span class="logout-text" *ngIf="!isSidebarCollapsed">Cerrar Sesión</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="main-content">
+    <header class="topbar">
+      <button class="menu-toggle" (click)="toggleSidebar()">
+        <i class="bi bi-list"></i>
+      </button>
+      <h1 class="page-title">Reportes</h1>
+    </header>
+
+    <div class="content-area">
+      <div class="reportes-container">
+        <!-- Header -->
+        <div class="reportes-header">
+          <div class="header-content">
+            <i class="bi bi-graph-up header-icon"></i>
+            <div>
+              <h2>Reportes del Sistema</h2>
+              <p class="reportes-subtitle">Genera y visualiza reportes en PDF</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Cards de Reportes -->
+        <div class="reportes-grid">
+          <div class="reporte-card" *ngFor="let reporte of tiposReportes">
+            <div class="card-header" [style.background]="reporte.color">
+              <i class="bi {{ reporte.icon }} card-icon"></i>
+            </div>
+            <div class="card-body">
+              <h3 class="card-title">{{ reporte.titulo }}</h3>
+              <p class="card-descripcion">{{ reporte.descripcion }}</p>
+              <p class="card-detalle">{{ reporte.detalle }}</p>
+              <span class="filtros-badge" *ngIf="reporte.tieneFiltros">
+                <i class="bi bi-funnel"></i> Admite filtros
+              </span>
+            </div>
+            <div class="card-footer">
+              <button class="btn-generar" (click)="generarReporte(reporte.id)">
+                <i class="bi bi-file-earmark-pdf"></i>
+                Generar Reporte
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Info adicional -->
+        <div class="reportes-info">
+          <i class="bi bi-info-circle"></i>
+          <span>Los reportes se generan en tiempo real con los datos más actualizados del sistema</span>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ═══════════════ MODAL FILTROS ═══════════════ -->
+  <div class="modal-overlay" *ngIf="showFiltrosModal" (click)="closeFiltrosModal()">
+    <div class="modal-container modal-filtros" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h2>
+          <i class="bi bi-funnel"></i>
+          Filtros del Reporte
+        </h2>
+        <button class="close-btn" (click)="closeFiltrosModal()">
+          <i class="bi bi-x-lg"></i>
+        </button>
+      </div>
+
+      <div class="modal-body filtros-body">
+        <p class="filtros-hint">
+          <i class="bi bi-info-circle"></i>
+          Todos los filtros son opcionales. Si no seleccionas ninguno se generará el reporte completo.
+        </p>
+
+        <!-- Filtros Asistencia -->
+        <ng-container *ngIf="reportePendiente === 'asistencia'">
+          <div class="filtros-grid">
+            <div class="filtro-group">
+              <label>Mes</label>
+              <select [(ngModel)]="filtrosReporte.mes" class="filtro-input">
+                <option [ngValue]="undefined">— Todos —</option>
+                <option *ngFor="let m of meses" [ngValue]="m.value">{{ m.label }}</option>
+              </select>
+            </div>
+            <div class="filtro-group">
+              <label>Año</label>
+              <input type="number" [(ngModel)]="filtrosReporte.anio"
+                     placeholder="Ej: 2026" class="filtro-input" min="2020" max="2099">
+            </div>
+            <div class="filtro-group">
+              <label>Estado</label>
+              <select [(ngModel)]="filtrosReporte.estado" class="filtro-input">
+                <option [ngValue]="undefined">— Todos —</option>
+                <option value="PRESENTE">Presente</option>
+                <option value="AUSENTE">Ausente</option>
+                <option value="TARDANZA">Tardanza</option>
+                <option value="PERMISO">Permiso</option>
+                <option value="FERIADO">Feriado</option>
+              </select>
+            </div>
+            <div class="filtro-group">
+              <label>Fecha desde</label>
+              <input type="date" [(ngModel)]="filtrosReporte.fechaDesde" class="filtro-input">
+            </div>
+            <div class="filtro-group">
+              <label>Fecha hasta</label>
+              <input type="date" [(ngModel)]="filtrosReporte.fechaHasta" class="filtro-input">
+            </div>
+          </div>
+        </ng-container>
+
+        <!-- Filtros Planilla -->
+        <ng-container *ngIf="reportePendiente === 'planilla'">
+          <div class="filtros-grid">
+            <div class="filtro-group">
+              <label>ID de Planilla específica</label>
+              <input type="number" [(ngModel)]="filtrosReporte.idPlanilla"
+                     placeholder="Ej: 3" class="filtro-input" min="1">
+            </div>
+            <div class="filtro-group">
+              <label>Mes</label>
+              <select [(ngModel)]="filtrosReporte.mes" class="filtro-input">
+                <option [ngValue]="undefined">— Todos —</option>
+                <option *ngFor="let m of meses" [ngValue]="m.value">{{ m.label }}</option>
+              </select>
+            </div>
+            <div class="filtro-group">
+              <label>Año</label>
+              <input type="number" [(ngModel)]="filtrosReporte.anio"
+                     placeholder="Ej: 2026" class="filtro-input" min="2020" max="2099">
+            </div>
+            <div class="filtro-group">
+              <label>Estado</label>
+              <select [(ngModel)]="filtrosReporte.estado" class="filtro-input">
+                <option [ngValue]="undefined">— Todos —</option>
+                <option value="BORRADOR">Borrador</option>
+                <option value="CERRADA">Cerrada</option>
+              </select>
+            </div>
+          </div>
+        </ng-container>
+      </div>
+
+      <div class="filtros-footer">
+        <button class="btn-saltar" (click)="saltarFiltros()">
+          <i class="bi bi-skip-forward"></i>
+          Sin filtros (reporte completo)
+        </button>
+        <button class="btn-aplicar" (click)="aplicarFiltros()">
+          <i class="bi bi-file-earmark-pdf"></i>
+          Generar Reporte
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════ MODAL PDF VIEWER ═══════════════ -->
+  <div class="modal-overlay" *ngIf="showPdfModal" (click)="closePdfModal()">
+    <div class="modal-container modal-pdf" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h2>
+          <i class="bi bi-file-earmark-pdf"></i>
+          {{ currentReportTitle }}
+        </h2>
+        <button class="close-btn" (click)="closePdfModal()">
+          <i class="bi bi-x-lg"></i>
+        </button>
+      </div>
+
+      <!-- Toolbar -->
+      <div class="pdf-toolbar" *ngIf="!isGeneratingPdf && pdfSrc">
+        <div class="toolbar-left">
+          <span class="pdf-date">
+            <i class="bi bi-calendar3"></i>
+            {{ currentDate | date: 'dd/MM/yyyy HH:mm' }}
+          </span>
+        </div>
+        <div class="toolbar-right">
+          <button class="toolbar-btn" (click)="regenerarReporte()" title="Regenerar reporte">
+            <i class="bi bi-arrow-clockwise"></i>
+            Regenerar
+          </button>
+          <button class="toolbar-btn" (click)="imprimirPdf()" title="Imprimir">
+            <i class="bi bi-printer"></i>
+            Imprimir
+          </button>
+          <button class="toolbar-btn btn-download" (click)="descargarPdf()" title="Descargar PDF">
+            <i class="bi bi-download"></i>
+            Descargar
+          </button>
+        </div>
+      </div>
+
+      <!-- Loading State -->
+      <div class="modal-body" *ngIf="isGeneratingPdf">
+        <div class="loading-pdf">
+          <div class="loading-spinner"></div>
+          <p class="loading-text">Generando reporte...</p>
+          <p class="loading-subtext">Por favor espera un momento</p>
+        </div>
+      </div>
+
+      <!-- PDF Viewer -->
+      <div class="modal-body pdf-viewer-container" *ngIf="!isGeneratingPdf && pdfSrc">
+        <iframe [src]="pdfSrc" class="pdf-iframe" frameborder="0"></iframe>
+      </div>
+    </div>
+  </div>
+</div>

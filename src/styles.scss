@@ -1,1 +1,275 @@
-/* You can add global styles to this file, and also import other style files */
+/* Paleta Gris Premium + Azul Eléctrico */
+:root {
+  --primary-color: #334155; /* Gris pizarra oscuro */
+  --primary-hover: #1e293b;
+  --accent-color: #3b82f6; /* Azul eléctrico */
+  --accent-hover: #2563eb;
+  --secondary-color: #94a3b8;
+  --background: #f1f5f9;
+  --surface: #ffffff;
+  --text-primary: #0f172a;
+  --text-secondary: #64748b;
+  --border: #cbd5e1;
+  --success: #22c55e;
+  --error: #ef4444;
+  --shadow: rgba(0, 0, 0, 0.1);
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  background-color: var(--background);
+  color: var(--text-primary);
+}
+
+/* Botones primarios */
+button {
+  // background-color: var(--primary-color);
+  color: white;
+  padding: 0.75rem 1.5rem;
+  border: none;
+  border-radius: 0.5rem;
+  cursor: pointer;
+  font-size: 1rem;
+  font-weight: 500;
+  transition: all 0.2s;
+}
+
+button:hover {
+  // background-color: var(--primary-hover);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 6px var(--shadow);
+}
+
+button:active {
+  transform: translateY(0);
+}
+
+/* Botón accent (para acciones importantes) */
+button.accent {
+  background-color: var(--accent-color);
+}
+
+button.accent:hover {
+  background-color: var(--accent-hover);
+}
+
+/* Inputs */
+input, select, textarea {
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  font-size: 1rem;
+  background-color: var(--surface);
+  color: var(--text-primary);
+  transition: border-color 0.2s;
+}
+
+input:focus, select:focus, textarea:focus {
+  outline: none;
+  border-color: var(--accent-color);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+/* Tarjetas */
+.card {
+  background-color: var(--surface);
+  border-radius: 0.75rem;
+  padding: 1.5rem;
+  box-shadow: 0 1px 3px var(--shadow);
+  border: 1px solid var(--border);
+}
+
+
+@import 'bootstrap-icons/font/bootstrap-icons.css';
+
+/* Variables de colores profesionales */
+:root {
+  --primary-color: #334155;
+  --primary-hover: #1e293b;
+  --accent-color: #3b82f6;
+  --accent-hover: #2563eb;
+  --secondary-color: #94a3b8;
+  --background: #f1f5f9;
+  --surface: #ffffff;
+  --text-primary: #0f172a;
+  --text-secondary: #64748b;
+  --border: #cbd5e1;
+  --success: #22c55e;
+  --error: #ef4444;
+  --shadow: rgba(0, 0, 0, 0.1);
+}
+
+/* ... resto del código ... */
+
+/* ========== BOTONES DE ACCIÓN MEJORADOS ========== */
+
+/* Contenedor de botones de acción */
+.action-buttons {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: center;
+}
+
+/* Estilos base para botones de acción */
+.action-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 0.5rem;
+  display: flex;
+  align-items: center;
+  align-content: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  border: 2px solid;
+  background-color: transparent;
+  position: relative;
+  overflow: hidden;
+}
+
+.action-btn::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: currentColor;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  z-index: 0;
+}
+
+.action-btn:hover::before {
+  opacity: 1;
+}
+
+.action-btn i {
+  font-size: 1.125rem;
+  position: relative;
+  z-index: 1;
+  transition: color 0.3s ease;
+}
+
+/* Botón VER (Azul) */
+.btn-view {
+  border-color: #2765EC;
+  color: #2765EC;
+}
+.btn-view i{
+  
+  color: #2765EC !important;
+}
+
+.btn-view::before {
+  background-color: #2765EC;
+}
+
+.btn-view:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(110, 134, 230, 0.3);
+}
+
+.btn-view:hover i {
+  color: white !important;
+}
+
+/* Botón EDITAR (Amarillo/Naranja) */
+.btn-edit {
+  border-color: #FBBE28;
+  color: #FBBE28;
+}
+.btn-edit i {
+  color: #FBBE28 !important; /* FORZAR COLOR AMARILLO */
+}
+
+.btn-edit::before {
+  background-color: #FBBE28;
+}
+
+.btn-edit:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(231, 198, 112, 0.3);
+}
+
+.btn-edit:hover i {
+  color: white;
+}
+.btn-edit:hover i {
+  color: white !important; /* Forzar color blanco en hover */
+}
+
+/* Botón ELIMINAR (Rojo) */
+.btn-delete {
+  border-color: #dc2626;
+  color: #dc2626 !important;
+}
+.btn-delete i{
+  color: #dc2626 !important;
+}
+
+.btn-delete::before {
+  background-color: #dc2626;
+}
+
+.btn-delete:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(220, 38, 38, 0.3);
+}
+
+.btn-delete:hover i {
+  color: white !important;
+}
+
+/* Botón CAMBIAR ESTADO (Púrpura) - Para módulos que lo necesiten */
+.btn-status {
+  border-color: #a855f7;
+  color: #a855f7;
+}
+
+.btn-status::before {
+  background-color: #a855f7;
+}
+
+.btn-status:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(168, 85, 247, 0.3);
+}
+
+.btn-status:hover i {
+  color: white;
+}
+
+/* Estados disabled */
+.action-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none !important;
+}
+
+.action-btn:disabled:hover::before {
+  opacity: 0;
+}
+
+/* Versión con tooltip */
+.action-btn[title]:hover::after {
+  content: attr(title);
+  position: absolute;
+  bottom: -32px;
+  left: 50%;
+  transform: translateX(-50%);
+  background-color: #1f2937;
+  color: white;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.25rem;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  z-index: 10;
+  pointer-events: none;
+}

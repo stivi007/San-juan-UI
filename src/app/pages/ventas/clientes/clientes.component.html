@@ -1,0 +1,324 @@
+<div class="dashboard-container">
+  <!-- Sidebar -->
+  <aside class="sidebar" [class.collapsed]="isSidebarCollapsed">
+    <div class="sidebar-header">
+      <div class="brand">
+        <i class="bi bi-shop brand-icon"></i>
+        <span class="brand-text" *ngIf="!isSidebarCollapsed">Distribuidora San Juan</span>
+      </div>
+    </div>
+
+    <div class="search-container" *ngIf="!isSidebarCollapsed">
+      <i class="bi bi-search search-icon"></i>
+      <input type="text" placeholder="Buscar..." class="search-input">
+    </div>
+    <div class="usuarios-btn"
+      (click)="navigate('rrhh/empleados')"
+      *ngIf="currentUser?.rol === 'ADMIN' || currentUser?.rol === 'RRHH'">
+      <i class="bi bi-person-badge"></i>
+      <span *ngIf="!isSidebarCollapsed">Usuarios</span>
+    </div>
+
+    <nav class="sidebar-nav">
+      <div class="nav-section" *ngFor="let item of menuItems">
+        <div 
+          class="nav-item" 
+          [class.expanded]="isMenuExpanded(item.label)"
+          (click)="toggleMenu(item.label)"
+        >
+          <div class="nav-item-content">
+            <i class="bi {{ item.icon }} nav-icon"></i>
+            <span class="nav-label" *ngIf="!isSidebarCollapsed">{{ item.label }}</span>
+          </div>
+        </div>
+
+        <div 
+          class="submenu" 
+          *ngIf="item.children && isMenuExpanded(item.label) && !isSidebarCollapsed"
+        >
+          <div 
+            class="submenu-item" 
+            *ngFor="let child of item.children"
+            (click)="navigate(child.route)"
+          >
+            <i class="bi {{ child.icon }} submenu-icon"></i>
+            <span class="submenu-label">{{ child.label }}</span>
+          </div>
+        </div>
+      </div>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="user-profile">
+        <div class="user-avatar">
+          {{ currentUser?.nombre?.charAt(0) }}{{ currentUser?.apellido?.charAt(0) }}
+        </div>
+        <div class="user-info" *ngIf="!isSidebarCollapsed && currentUser">
+          <p class="user-name">{{ currentUser.nombre }} {{ currentUser.apellido }}</p>
+          <p class="user-role">{{ currentUser.rol }}</p>
+        </div>
+      </div>
+      <button class="logout-btn" (click)="logout()" [title]="isSidebarCollapsed ? 'Cerrar Sesión' : ''">
+        <i class="bi bi-box-arrow-right logout-icon"></i>
+        <span class="logout-text" *ngIf="!isSidebarCollapsed">Cerrar Sesión</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="main-content">
+    <header class="topbar">
+      <button class="menu-toggle" (click)="toggleSidebar()">
+        <i class="bi bi-list"></i>
+      </button>
+      <h1 class="page-title">Clientes</h1>
+      <div class="topbar-actions">
+        <button class="btn-primary" (click)="addCliente()">
+          <i class="bi bi-plus-circle"></i>
+          Agregar Cliente
+        </button>
+      </div>
+    </header>
+
+    <div class="content-area">
+      <!-- Loading -->
+      <div *ngIf="isLoading" class="loading-container">
+        <div class="spinner"></div>
+        <p>Cargando clientes...</p>
+      </div>
+
+      <!-- Lista de Clientes -->
+      <div *ngIf="!isLoading" class="clientes-container">
+        <div class="clientes-header">
+          <h2>Lista de Clientes</h2>
+          <p class="clientes-count">{{ totalItems }} clientes registrados</p>
+        </div>
+
+        <!-- AGREGAR ESTA SECCIÓN DE FILTRO -->
+<div class="filters-section">
+  <div class="filters-container-simple">
+    <div class="filter-group">
+      <label for="searchInput">
+        <i class="bi bi-search"></i>
+        Buscar por nombre:
+      </label>
+      <input 
+        type="text" 
+        id="searchInput"
+        [(ngModel)]="searchTerm"
+        (keyup)="onSearchKeyup($event)"
+        placeholder="Ej: María Delgado, Pedro Quispe..."
+        class="filter-input"
+      >
+    </div>
+
+    <div class="filter-actions">
+      <button class="btn-filter" (click)="applyFilter()">
+        <i class="bi bi-search"></i>
+        Buscar
+      </button>
+      <button 
+        class="btn-clear" 
+        (click)="clearFilter()"
+        *ngIf="searchTerm"
+      >
+        <i class="bi bi-x-circle"></i>
+        Limpiar
+      </button>
+    </div>
+  </div>
+
+  <!-- Indicador de filtro activo -->
+  <div class="active-filters" *ngIf="searchTerm">
+    <span class="filter-label">Filtro activo:</span>
+    <span class="filter-tag">
+      <i class="bi bi-search"></i>
+      Nombre: "{{ searchTerm }}"
+      <button class="remove-filter" (click)="clearFilter()">
+        <i class="bi bi-x"></i>
+      </button>
+    </span>
+  </div>
+</div>
+
+
+        <div class="table-container">
+          <table class="clientes-table">
+            <thead>
+              <tr>
+                <th>Nombre</th>
+                <th>Teléfono</th>
+                <th>Dirección</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let cliente of clientes">
+                <td class="font-semibold">
+                  <i class="bi bi-person-circle"></i>
+                  {{ cliente.nombre | titlecase}}
+                </td>
+                <td>
+                  <i class="bi bi-telephone"></i>
+                  {{ cliente.telefono }}
+                </td>
+                <td>
+                  <i class="bi bi-geo-alt"></i>
+                  {{ cliente.direccion | titlecase}}
+                </td>
+                <td>
+                  <span class="status-badge" [class.status-active]="cliente.activo" [class.status-inactive]="!cliente.activo">
+                    {{ cliente.activo ? 'Activo' : 'Inactivo' }}
+                  </span>
+                </td>
+                <td class="text-center">
+                  <div class="action-buttons">
+                    <button class="action-btn btn-edit" (click)="editCliente(cliente)" title="Editar">
+                      <i class="bi bi-pencil"></i>
+                    </button>
+                    <button class="action-btn btn-delete" (click)="deleteCliente(cliente)" title="Eliminar">
+                      <i class="bi bi-trash"></i>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+              <tr *ngIf="clientes.length === 0">
+                <td colspan="5" class="empty-state">
+                  <i class="bi bi-inbox"></i>
+                  <p>No hay clientes registrados</p>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Paginación -->
+        <div class="pagination-container" *ngIf="totalPages > 1">
+          <div class="pagination-info">
+            <span>Mostrando {{ (currentPage - 1) * itemsPerPage + 1 }} - {{ Math.min(currentPage * itemsPerPage, totalItems) }} de {{ totalItems }} clientes</span>
+            
+            <div class="items-per-page">
+              <label for="itemsPerPage">Mostrar:</label>
+              <select id="itemsPerPage" (change)="changeItemsPerPage($event)" [value]="itemsPerPage">
+                <option value="5">5</option>
+                <option value="10">10</option>
+                <option value="20">20</option>
+                <option value="50">50</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="pagination-controls">
+            <button 
+              class="pagination-btn" 
+              (click)="previousPage()" 
+              [disabled]="currentPage === 1"
+            >
+              <i class="bi bi-chevron-left"></i>
+              Anterior
+            </button>
+
+            <div class="pagination-numbers">
+              <button 
+                *ngFor="let page of getPageNumbers()" 
+                class="pagination-number" 
+                [class.active]="page === currentPage"
+                [class.ellipsis]="page === -1"
+                (click)="page !== -1 && changePage(page)"
+                [disabled]="page === -1"
+              >
+                {{ page === -1 ? '...' : page }}
+              </button>
+            </div>
+
+            <button 
+              class="pagination-btn" 
+              (click)="nextPage()" 
+              [disabled]="currentPage === totalPages"
+            >
+              Siguiente
+              <i class="bi bi-chevron-right"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Modal para agregar/editar cliente -->
+  <div class="modal-overlay" *ngIf="showModal" (click)="closeModal()">
+    <div class="modal-container" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h2>{{ isEditMode ? 'Editar Cliente' : 'Agregar Nuevo Cliente' }}</h2>
+        <button class="close-btn" (click)="closeModal()">
+          <i class="bi bi-x-lg"></i>
+        </button>
+      </div>
+
+      <form [formGroup]="clienteForm" (ngSubmit)="onSubmit()">
+        <div class="modal-body">
+          <div class="form-group">
+            <label for="nombre">Nombre Completo *</label>
+            <input 
+              type="text" 
+              id="nombre" 
+              formControlName="nombre"
+              placeholder="Ej: Franco Escamilla"
+              [class.invalid]="clienteForm.get('nombre')?.invalid && clienteForm.get('nombre')?.touched"
+            >
+            <span class="error-message" *ngIf="clienteForm.get('nombre')?.invalid && clienteForm.get('nombre')?.touched">
+              El nombre es requerido (mínimo 3 caracteres)
+            </span>
+          </div>
+
+          <div class="form-group">
+            <label for="telefono">Teléfono *</label>
+            <input 
+              type="text" 
+              id="telefono" 
+              formControlName="telefono"
+              placeholder="12345678"
+              maxlength="8"
+              [class.invalid]="clienteForm.get('telefono')?.invalid && clienteForm.get('telefono')?.touched"
+            >
+            <span class="error-message" *ngIf="clienteForm.get('telefono')?.invalid && clienteForm.get('telefono')?.touched">
+              {{ getTelefonoErrorMessage() }}
+            </span>
+            <small class="form-hint">Debe tener exactamente 8 dígitos</small>
+          </div>
+
+          <div class="form-group">
+            <label for="direccion">Dirección *</label>
+            <textarea 
+              id="direccion" 
+              formControlName="direccion"
+              rows="3"
+              placeholder="Ingresa la dirección del cliente..."
+              [class.invalid]="clienteForm.get('direccion')?.invalid && clienteForm.get('direccion')?.touched"
+            ></textarea>
+            <span class="error-message" *ngIf="clienteForm.get('direccion')?.invalid && clienteForm.get('direccion')?.touched">
+              La dirección es requerida (mínimo 5 caracteres)
+            </span>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn-cancel" (click)="closeModal()" [disabled]="isSubmitting">
+            Cancelar
+          </button>
+          <button type="submit" class="btn-submit" [disabled]="isSubmitting">
+            <span *ngIf="!isSubmitting">
+              <i class="bi bi-check-circle"></i>
+              {{ isEditMode ? 'Actualizar Cliente' : 'Crear Cliente' }}
+            </span>
+            <span *ngIf="isSubmitting">
+              <i class="bi bi-arrow-repeat spin"></i>
+              {{ isEditMode ? 'Actualizando...' : 'Guardando...' }}
+            </span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>

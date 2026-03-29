@@ -1,0 +1,583 @@
+<div class="dashboard-container">
+  <!-- Sidebar -->
+  <aside class="sidebar" [class.collapsed]="isSidebarCollapsed">
+    <div class="sidebar-header">
+      <div class="brand">
+        <i class="bi bi-shop brand-icon"></i>
+        <span class="brand-text" *ngIf="!isSidebarCollapsed">Distribuidora San Juan</span>
+      </div>
+    </div>
+
+    <div class="search-container" *ngIf="!isSidebarCollapsed">
+      <i class="bi bi-search search-icon"></i>
+      <input type="text" placeholder="Buscar..." class="search-input">
+    </div>
+    <div class="usuarios-btn"
+      (click)="navigate('rrhh/empleados')"
+      *ngIf="currentUser?.rol === 'ADMIN' || currentUser?.rol === 'RRHH'">
+      <i class="bi bi-person-badge"></i>
+      <span *ngIf="!isSidebarCollapsed">Usuarios</span>
+    </div>
+
+    <nav class="sidebar-nav">
+      <div class="nav-section" *ngFor="let item of menuItems">
+        <div 
+          class="nav-item" 
+          [class.expanded]="isMenuExpanded(item.label)"
+          (click)="toggleMenu(item.label)"
+        >
+          <div class="nav-item-content">
+            <i class="bi {{ item.icon }} nav-icon"></i>
+            <span class="nav-label" *ngIf="!isSidebarCollapsed">{{ item.label }}</span>
+          </div>
+        </div>
+
+        <div 
+          class="submenu" 
+          *ngIf="item.children && isMenuExpanded(item.label) && !isSidebarCollapsed"
+        >
+          <div 
+            class="submenu-item" 
+            *ngFor="let child of item.children"
+            (click)="navigate(child.route)"
+          >
+            <i class="bi {{ child.icon }} submenu-icon"></i>
+            <span class="submenu-label">{{ child.label }}</span>
+          </div>
+        </div>
+      </div>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="user-profile">
+        <div class="user-avatar">
+          {{ currentUser?.nombre?.charAt(0) }}{{ currentUser?.apellido?.charAt(0) }}
+        </div>
+        <div class="user-info" *ngIf="!isSidebarCollapsed && currentUser">
+          <p class="user-name">{{ currentUser.nombre }} {{ currentUser.apellido }}</p>
+          <p class="user-role">{{ currentUser.rol }}</p>
+        </div>
+      </div>
+      <button class="logout-btn" (click)="logout()" [title]="isSidebarCollapsed ? 'Cerrar Sesión' : ''">
+        <i class="bi bi-box-arrow-right logout-icon"></i>
+        <span class="logout-text" *ngIf="!isSidebarCollapsed">Cerrar Sesión</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="main-content">
+    <header class="topbar">
+      <button class="menu-toggle" (click)="toggleSidebar()">
+        <i class="bi bi-list"></i>
+      </button>
+      <h1 class="page-title">Permisos</h1>
+      <div class="topbar-actions">
+        <button class="btn-primary" (click)="addPermiso()">
+          <i class="bi bi-plus-circle"></i>
+          Nuevo Permiso
+        </button>
+      </div>
+    </header>
+
+    <div class="content-area">
+      <!-- Loading -->
+      <div *ngIf="isLoading" class="loading-container">
+        <div class="spinner"></div>
+        <p>Cargando permisos...</p>
+      </div>
+
+      <!-- Lista de Permisos -->
+      <div *ngIf="!isLoading" class="permisos-container">
+        <div class="permisos-header">
+          <h2>Lista de Permisos</h2>
+          <p class="permisos-count">{{ totalItems }} permisos registrados</p>
+        </div>
+
+        <!-- AGREGAR ESTA SECCIÓN DE FILTROS -->
+<div class="filters-section">
+  <div class="filters-container-dates">
+    <div class="filter-group">
+      <label for="searchEmpleado">
+        <i class="bi bi-search"></i>
+        Buscar empleado:
+      </label>
+      <input 
+        type="text" 
+        id="searchEmpleado"
+        [(ngModel)]="searchEmpleado"
+        (keyup)="onSearchKeyup($event)"
+        placeholder="Ej: Juan, Ramiro..."
+        class="filter-input"
+      >
+    </div>
+
+    <div class="filter-group">
+      <label for="fechaInicio">
+        <i class="bi bi-calendar-event"></i>
+        Fecha inicio (desde):
+      </label>
+      <input 
+        type="date" 
+        id="fechaInicio"
+        [(ngModel)]="fechaInicioFilter"
+        class="filter-input"
+      >
+    </div>
+
+    <div class="filter-group">
+      <label for="fechaFin">
+        <i class="bi bi-calendar-check"></i>
+        Fecha fin (hasta):
+      </label>
+      <input 
+        type="date" 
+        id="fechaFin"
+        [(ngModel)]="fechaFinFilter"
+        class="filter-input"
+      >
+    </div>
+
+    <div class="filter-actions">
+      <button class="btn-filter" (click)="applyFilters()">
+        <i class="bi bi-funnel"></i>
+        Aplicar Filtros
+      </button>
+      <button 
+        class="btn-clear" 
+        (click)="clearFilters()"
+        *ngIf="searchEmpleado || fechaInicioFilter || fechaFinFilter"
+      >
+        <i class="bi bi-x-circle"></i>
+        Limpiar
+      </button>
+    </div>
+  </div>
+
+  <!-- Indicador de filtros activos -->
+  <div class="active-filters" *ngIf="searchEmpleado || fechaInicioFilter || fechaFinFilter">
+    <span class="filter-label">Filtros activos:</span>
+    <span class="filter-tag" *ngIf="searchEmpleado">
+      <i class="bi bi-search"></i>
+      Empleado: "{{ searchEmpleado }}"
+      <button class="remove-filter" (click)="searchEmpleado = ''; applyFilters()">
+        <i class="bi bi-x"></i>
+      </button>
+    </span>
+    <span class="filter-tag" *ngIf="fechaInicioFilter">
+      <i class="bi bi-calendar-event"></i>
+      Desde: {{ formatDate(fechaInicioFilter) }}
+      <button class="remove-filter" (click)="fechaInicioFilter = ''; applyFilters()">
+        <i class="bi bi-x"></i>
+      </button>
+    </span>
+    <span class="filter-tag" *ngIf="fechaFinFilter">
+      <i class="bi bi-calendar-check"></i>
+      Hasta: {{ formatDate(fechaFinFilter) }}
+      <button class="remove-filter" (click)="fechaFinFilter = ''; applyFilters()">
+        <i class="bi bi-x"></i>
+      </button>
+    </span>
+  </div>
+</div>
+
+        <div class="table-container">
+          <table class="permisos-table">
+            <thead>
+              <tr>
+                <th>Título</th>
+                <th>Tipo</th>
+                <th>Empleado</th>
+                <th>CI</th>
+                <th>Rol</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let permiso of permisos">
+                <td>
+                  <div class="permiso-info">
+                    <i class="bi bi-file-earmark-text"></i>
+                    <span class="permiso-titulo">{{ permiso.titulo }}</span>
+                  </div>
+                </td>
+                <td>
+                  <span class="tipo-badge">{{ permiso.tipo }}</span>
+                </td>
+                <td>
+                  <div class="empleado-info">
+                    <i class="bi bi-person-circle"></i>
+                    <span>{{ permiso.empleado?.nombre }} {{ permiso.empleado?.apellido }}</span>
+                  </div>
+                </td>
+                <td>{{ permiso.empleado?.ci }}</td>
+                <td>
+                  <span class="rol-badge" [ngClass]="getRolBadgeClass(permiso.empleado?.rol || '')">
+                    {{ permiso.empleado?.rol }}
+                  </span>
+                </td>
+                <td>
+                  <span class="estado-badge" [ngClass]="getEstadoBadgeClass(permiso.estadoPermiso || 'PENDIENTE')">
+                    {{ getEstadoLabel(permiso.estadoPermiso || 'PENDIENTE') }}
+                  </span>
+                </td>
+                <td class="text-center">
+                  <div class="action-buttons">
+                    <button class="action-btn btn-view" (click)="viewPermiso(permiso)" title="Ver detalles">
+                      <i class="bi bi-eye"></i>
+                    </button>
+                    <button class="action-btn btn-status" (click)="changeEstado(permiso)" title="Cambiar estado">
+                      <i class="bi bi-arrow-repeat"></i>
+                    </button>
+                    <button class="action-btn btn-delete" (click)="deletePermiso(permiso)" title="Eliminar">
+                      <i class="bi bi-trash"></i>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+              <tr *ngIf="permisos.length === 0">
+                <td colspan="7" class="empty-state">
+                  <i class="bi bi-inbox"></i>
+                  <p>No hay permisos registrados</p>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Paginación -->
+        <div class="pagination-container" *ngIf="totalItems > itemsPerPage">
+          <div class="pagination-info">
+            <span>Mostrando {{ (currentPage - 1) * itemsPerPage + 1 }} - {{ Math.min(currentPage * itemsPerPage, totalItems) }} de {{ totalItems }} permisos</span>
+            
+            <div class="items-per-page">
+              <label for="itemsPerPage">Mostrar:</label>
+              <select id="itemsPerPage" (change)="changeItemsPerPage($event)" [value]="itemsPerPage">
+                <option value="5">5</option>
+                <option value="10">10</option>
+                <option value="20">20</option>
+                <option value="50">50</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="pagination-controls">
+            <button 
+              class="pagination-btn" 
+              (click)="previousPage()" 
+              [disabled]="currentPage === 1"
+            >
+              <i class="bi bi-chevron-left"></i>
+              Anterior
+            </button>
+
+            <div class="pagination-numbers">
+              <button 
+                *ngFor="let page of getPageNumbers()" 
+                class="pagination-number" 
+                [class.active]="page === currentPage"
+                [class.ellipsis]="page === -1"
+                (click)="page !== -1 && changePage(page)"
+                [disabled]="page === -1"
+              >
+                {{ page === -1 ? '...' : page }}
+              </button>
+            </div>
+
+            <button 
+              class="pagination-btn" 
+              (click)="nextPage()" 
+              [disabled]="currentPage === totalPages"
+            >
+              Siguiente
+              <i class="bi bi-chevron-right"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Modal para crear/editar permiso -->
+  <div class="modal-overlay" *ngIf="showModal" (click)="closeModal()">
+    <div class="modal-container modal-large" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h2>{{ isEditMode ? 'Editar Permiso' : 'Crear Nuevo Permiso' }}</h2>
+        <button class="close-btn" (click)="closeModal()">
+          <i class="bi bi-x-lg"></i>
+        </button>
+      </div>
+
+      <form [formGroup]="permisoForm" (ngSubmit)="onSubmit()">
+        <div class="modal-body">
+          <!-- Empleado -->
+          <div class="form-group autocomplete-container">
+            <label for="empleadoSearch">Empleado *</label>
+            <input 
+              type="text" 
+              id="empleadoSearch" 
+              formControlName="empleadoSearch"
+              placeholder="Buscar empleado..."
+              (input)="onEmpleadoSearch($event)"
+              (focus)="onEmpleadoFocus()"
+              autocomplete="off"
+              [class.invalid]="permisoForm.get('empleadoSearch')?.invalid && permisoForm.get('empleadoSearch')?.touched"
+            >
+            
+            <div class="autocomplete-dropdown" *ngIf="showEmpleadosDropdown && filteredEmpleados.length > 0">
+              <div 
+                class="autocomplete-item" 
+                *ngFor="let empleado of filteredEmpleados"
+                (click)="selectEmpleado(empleado)"
+              >
+                <div class="autocomplete-item-content">
+                  <i class="bi bi-person-circle"></i>
+                  <div>
+                    <p class="autocomplete-name">{{ empleado.nombre }} {{ empleado.apellido }}</p>
+                    <p class="autocomplete-details">
+                      <i class="bi bi-card-text"></i> CI: {{ empleado.ci }} • 
+                      <i class="bi bi-briefcase"></i> {{ empleado.rol }}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <span class="error-message" *ngIf="permisoForm.get('empleadoSearch')?.invalid && permisoForm.get('empleadoSearch')?.touched">
+              Debes seleccionar un empleado
+            </span>
+            
+            <div class="selected-empleado" *ngIf="selectedEmpleado">
+              <i class="bi bi-check-circle-fill"></i>
+              <span>{{ selectedEmpleado.nombre }} {{ selectedEmpleado.apellido }}</span>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <!-- Título -->
+            <div class="form-group">
+              <label for="titulo">Título del Permiso *</label>
+              <input 
+                type="text" 
+                id="titulo" 
+                formControlName="titulo"
+                placeholder="Ej: Vacaciones"
+                [class.invalid]="permisoForm.get('titulo')?.invalid && permisoForm.get('titulo')?.touched"
+              >
+              <span class="error-message" *ngIf="permisoForm.get('titulo')?.invalid && permisoForm.get('titulo')?.touched">
+                El título es requerido (mínimo 3 caracteres)
+              </span>
+            </div>
+
+            <!-- Tipo -->
+            <div class="form-group">
+              <label for="tipo">Tipo de Permiso *</label>
+              <select 
+                id="tipo" 
+                formControlName="tipo"
+                [class.invalid]="permisoForm.get('tipo')?.invalid && permisoForm.get('tipo')?.touched"
+              >
+                <option value="">Selecciona un tipo</option>
+                <option *ngFor="let tipo of tiposPermiso" [value]="tipo">
+                  {{ tipo }}
+                </option>
+              </select>
+              <span class="error-message" *ngIf="permisoForm.get('tipo')?.invalid && permisoForm.get('tipo')?.touched">
+                El tipo de permiso es requerido
+              </span>
+            </div>
+          </div>
+
+          <!-- Descripción -->
+          <div class="form-group">
+            <label for="descripcion">Descripción *</label>
+            <textarea 
+              id="descripcion" 
+              formControlName="descripcion"
+              rows="3"
+              placeholder="Describe el motivo del permiso..."
+              [class.invalid]="permisoForm.get('descripcion')?.invalid && permisoForm.get('descripcion')?.touched"
+            ></textarea>
+            <span class="error-message" *ngIf="permisoForm.get('descripcion')?.invalid && permisoForm.get('descripcion')?.touched">
+              La descripción es requerida (mínimo 10 caracteres)
+            </span>
+          </div>
+
+          <div class="form-row">
+            <!-- Fecha Inicio -->
+            <div class="form-group">
+              <label for="fechaInicio">Fecha de Inicio *</label>
+              <input 
+                type="date" 
+                id="fechaInicio" 
+                formControlName="fechaInicio"
+                [class.invalid]="permisoForm.get('fechaInicio')?.invalid && permisoForm.get('fechaInicio')?.touched"
+              >
+              <span class="error-message" *ngIf="permisoForm.get('fechaInicio')?.invalid && permisoForm.get('fechaInicio')?.touched">
+                La fecha de inicio es requerida
+              </span>
+            </div>
+
+            <!-- Fecha Fin -->
+            <div class="form-group">
+              <label for="fechaFin">Fecha de Fin *</label>
+              <input 
+                type="date" 
+                id="fechaFin" 
+                formControlName="fechaFin"
+                [class.invalid]="permisoForm.get('fechaFin')?.invalid && permisoForm.get('fechaFin')?.touched"
+              >
+              <span class="error-message" *ngIf="permisoForm.get('fechaFin')?.invalid && permisoForm.get('fechaFin')?.touched">
+                La fecha de fin es requerida
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn-cancel" (click)="closeModal()" [disabled]="isSubmitting">
+            Cancelar
+          </button>
+          <button type="submit" class="btn-submit" [disabled]="isSubmitting">
+            <span *ngIf="!isSubmitting">
+              <i class="bi bi-check-circle"></i>
+              {{ isEditMode ? 'Actualizar' : 'Crear' }} Permiso
+            </span>
+            <span *ngIf="isSubmitting">
+              <i class="bi bi-arrow-repeat spin"></i>
+              {{ isEditMode ? 'Actualizando...' : 'Creando...' }}
+            </span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal para ver detalles del permiso -->
+  <div class="modal-overlay" *ngIf="showDetailModal" (click)="closeDetailModal()">
+    <div class="modal-container modal-medium" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h2>Detalles del Permiso</h2>
+        <button class="close-btn" (click)="closeDetailModal()">
+          <i class="bi bi-x-lg"></i>
+        </button>
+      </div>
+
+      <!-- Loading del detalle -->
+      <div *ngIf="isLoadingDetail" class="modal-body">
+        <div class="loading-container">
+          <div class="spinner"></div>
+          <p>Cargando detalles...</p>
+        </div>
+      </div>
+
+      <div class="modal-body" *ngIf="!isLoadingDetail && selectedPermiso">
+        <!-- Información del Empleado -->
+        <div class="detail-section">
+          <h3><i class="bi bi-person-circle"></i> Información del Empleado</h3>
+          <div class="detail-grid">
+            <div class="detail-item">
+              <label>Nombre Completo:</label>
+              <span>{{ selectedPermiso.empleado?.nombre }} {{ selectedPermiso.empleado?.apellido }}</span>
+            </div>
+            <div class="detail-item">
+              <label>CI:</label>
+              <span>{{ selectedPermiso.empleado?.ci }}</span>
+            </div>
+            <div class="detail-item">
+              <label>Rol:</label>
+              <span class="rol-badge" [ngClass]="getRolBadgeClass(selectedPermiso.empleado?.rol || '')">
+                {{ selectedPermiso.empleado?.rol }}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Información del Permiso -->
+        <div class="detail-section">
+          <h3><i class="bi bi-file-earmark-text"></i> Información del Permiso</h3>
+          <div class="detail-grid">
+            <div class="detail-item">
+              <label>Título:</label>
+              <span class="permiso-titulo-detail">{{ selectedPermiso.titulo }}</span>
+            </div>
+            <div class="detail-item">
+              <label>Tipo:</label>
+              <span>{{ selectedPermiso.tipo }}</span>
+            </div>
+            <div class="detail-item">
+              <label>Fecha de Inicio:</label>
+              <span>{{ selectedPermiso.fechaInicio ? (selectedPermiso.fechaInicio | date: 'dd/MM/yyyy') : 'N/A' }}</span>
+            </div>
+            <div class="detail-item">
+              <label>Fecha de Fin:</label>
+              <span>{{ selectedPermiso.fechaFin ? (selectedPermiso.fechaFin | date: 'dd/MM/yyyy') : 'N/A' }}</span>
+            </div>
+            <div class="detail-item">
+              <label>Estado:</label>
+              <span class="estado-badge" [ngClass]="getEstadoBadgeClass(selectedPermiso.estadoPermiso || 'PENDIENTE')">
+                {{ getEstadoLabel(selectedPermiso.estadoPermiso || 'PENDIENTE') }}
+              </span>
+            </div>
+            <div class="detail-item full-width">
+              <label>Descripción:</label>
+              <span>{{ selectedPermiso.descripcion }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn-cancel" (click)="closeDetailModal()">
+          Cerrar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal para cambiar estado -->
+  <div class="modal-overlay" *ngIf="showEstadoModal" (click)="closeEstadoModal()">
+    <div class="modal-container modal-small" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h2>Cambiar Estado del Permiso</h2>
+        <button class="close-btn" (click)="closeEstadoModal()">
+          <i class="bi bi-x-lg"></i>
+        </button>
+      </div>
+
+      <form [formGroup]="estadoForm" (ngSubmit)="onSubmitEstado()">
+        <div class="modal-body">
+          <div class="estado-info">
+            <p><strong>Permiso:</strong> {{ permisoEstado?.titulo }}</p>
+            <p><strong>Empleado:</strong> {{ permisoEstado?.empleado?.nombre }} {{ permisoEstado?.empleado?.apellido }}</p>
+            <p><strong>Estado actual:</strong> 
+              <span class="estado-badge" [ngClass]="getEstadoBadgeClass(permisoEstado?.estadoPermiso || 'PENDIENTE')">
+                {{ getEstadoLabel(permisoEstado?.estadoPermiso || 'PENDIENTE') }}
+              </span>
+            </p>
+          </div>
+
+          <div class="form-group">
+            <label for="estadoPermiso" style="font-size: large;">¿Desea finalizar este permiso?</label>
+            <!-- <select id="estadoPermiso" formControlName="estadoPermiso">
+              <option >
+                {{"Finalizar"}}
+              </option>
+            </select> -->
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn-cancel" (click)="closeEstadoModal()">
+            Cancelar
+          </button>
+          <button type="submit" class="btn-submit">
+            <i class="bi bi-check-circle"></i>
+            Finalizar permiso
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>

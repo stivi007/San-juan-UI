@@ -1,0 +1,596 @@
+<div class="dashboard-container">
+  <!-- Sidebar -->
+  <aside class="sidebar" [class.collapsed]="isSidebarCollapsed">
+    <div class="sidebar-header">
+      <div class="brand">
+        <i class="bi bi-shop brand-icon"></i>
+        <span class="brand-text" *ngIf="!isSidebarCollapsed">Distribuidora San Juan</span>
+      </div>
+    </div>
+
+    <!-- <div class="search-container" *ngIf="!isSidebarCollapsed">
+      <i class="bi bi-search search-icon"></i>
+      <input type="text" placeholder="Buscar..." class="search-input">
+    </div> -->
+    <div class="usuarios-btn"
+      (click)="navigate('rrhh/empleados')"
+      *ngIf="currentUser?.rol === 'ADMIN' || currentUser?.rol === 'RRHH'">
+      <i class="bi bi-person-badge"></i>
+      <span *ngIf="!isSidebarCollapsed">Usuarios</span>
+    </div>
+
+    <nav class="sidebar-nav">
+      <div class="nav-section" *ngFor="let item of menuItems">
+        <div
+          class="nav-item"
+          [class.expanded]="isMenuExpanded(item.label)"
+          (click)="toggleMenu(item.label)"
+        >
+          <div class="nav-item-content">
+            <i class="bi {{ item.icon }} nav-icon"></i>
+            <span class="nav-label" *ngIf="!isSidebarCollapsed">{{ item.label }}</span>
+          </div>
+        </div>
+        <div
+          class="submenu"
+          *ngIf="item.children && isMenuExpanded(item.label) && !isSidebarCollapsed"
+        >
+          <div
+            class="submenu-item"
+            *ngFor="let child of item.children"
+            (click)="navigate(child.route)"
+          >
+            <i class="bi {{ child.icon }} submenu-icon"></i>
+            <span class="submenu-label">{{ child.label }}</span>
+          </div>
+        </div>
+      </div>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="user-profile">
+        <div class="user-avatar">
+          {{ currentUser?.nombre?.charAt(0) }}{{ currentUser?.apellido?.charAt(0) }}
+        </div>
+        <div class="user-info" *ngIf="!isSidebarCollapsed && currentUser">
+          <p class="user-name">{{ currentUser.nombre }} {{ currentUser.apellido }}</p>
+          <p class="user-role">{{ currentUser.rol }}</p>
+        </div>
+      </div>
+      <button class="logout-btn" (click)="logout()" [title]="isSidebarCollapsed ? 'Cerrar Sesión' : ''">
+        <i class="bi bi-box-arrow-right logout-icon"></i>
+        <span class="logout-text" *ngIf="!isSidebarCollapsed">Cerrar Sesión</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="main-content">
+    <header class="topbar">
+      <button class="menu-toggle" (click)="toggleSidebar()">
+        <i class="bi bi-list"></i>
+      </button>
+      <h1 class="page-title">Planillas de Pago</h1>
+      <div class="topbar-actions">
+        <button class="btn-primary" (click)="addPlanilla()">
+          <i class="bi bi-plus-circle"></i>
+          Nueva Planilla
+        </button>
+      </div>
+    </header>
+
+    <div class="content-area">
+      <!-- Loading -->
+      <div *ngIf="isLoading" class="loading-container">
+        <div class="spinner"></div>
+        <p>Cargando planillas...</p>
+      </div>
+
+      <!-- Lista de Planillas -->
+      <div *ngIf="!isLoading" class="planillas-container">
+        <div class="planillas-header">
+          <h2>Lista de Planillas</h2>
+          <p class="planillas-count">{{ totalItems }} planillas registradas</p>
+        </div>
+
+        <!-- Filtros -->
+        <div class="filters-section">
+          <div class="filters-container">
+
+            <!-- <div class="filter-group">
+              <label for="searchEmpleado">
+                <i class="bi bi-search"></i>
+                Buscar empleado:
+              </label>
+               <input
+                type="text"
+                id="searchEmpleado"
+                [(ngModel)]="searchEmpleado"
+                (keyup)="onSearchKeyup($event)"
+                placeholder="Ej: Marco, Apaza..."
+                class="filter-input"
+              >
+            </div> -->
+
+            <div class="filter-group">
+              <label for="mesFilter">
+                <i class="bi bi-calendar-month"></i>
+                Mes:
+              </label>
+              <select id="mesFilter" [(ngModel)]="mesFilter" class="filter-input">
+                <option value="">Todos los meses</option>
+                <option *ngFor="let mes of meses" [value]="mes.value">{{ mes.label }}</option>
+              </select>
+            </div>
+
+            <div class="filter-group">
+              <label for="anioFilter">
+                <i class="bi bi-calendar"></i>
+                Año:
+              </label>
+              <input
+                type="number"
+                id="anioFilter"
+                [(ngModel)]="anioFilter"
+                placeholder="Ej: 2026"
+                class="filter-input"
+                min="2020"
+              >
+            </div>
+
+            <div class="filter-group">
+              <label for="estadoFilter">
+                <i class="bi bi-funnel"></i>
+                Estado:
+              </label>
+              <select id="estadoFilter" [(ngModel)]="estadoFilter" class="filter-input">
+                <option value="">Todos los estados</option>
+                <option value="BORRADOR">Borrador</option>
+                <option value="CERRADA">Cerrada</option>
+              </select>
+            </div>
+
+            <div class="filter-actions">
+              <button class="btn-filter" (click)="applyFilters()">
+                <i class="bi bi-funnel"></i>
+                Aplicar
+              </button>
+              <button
+                class="btn-clear"
+                (click)="clearFilters()"
+                *ngIf="searchEmpleado || mesFilter || anioFilter || estadoFilter"
+              >
+                <i class="bi bi-x-circle"></i>
+                Limpiar
+              </button>
+            </div>
+
+          </div>
+
+          <!-- Filtros activos -->
+          <div class="active-filters" *ngIf="searchEmpleado || mesFilter || anioFilter || estadoFilter">
+            <span class="filter-label">Filtros activos:</span>
+            <span class="filter-tag" *ngIf="searchEmpleado">
+              <i class="bi bi-search"></i>
+              Empleado: "{{ searchEmpleado }}"
+              <button class="remove-filter" (click)="searchEmpleado = ''; applyFilters()">
+                <i class="bi bi-x"></i>
+              </button>
+            </span>
+            <span class="filter-tag" *ngIf="mesFilter">
+              <i class="bi bi-calendar-month"></i>
+              Mes: {{ getMesLabel(mesFilter) }}
+              <button class="remove-filter" (click)="mesFilter = ''; applyFilters()">
+                <i class="bi bi-x"></i>
+              </button>
+            </span>
+            <span class="filter-tag" *ngIf="anioFilter">
+              <i class="bi bi-calendar"></i>
+              Año: {{ anioFilter }}
+              <button class="remove-filter" (click)="anioFilter = ''; applyFilters()">
+                <i class="bi bi-x"></i>
+              </button>
+            </span>
+            <span class="filter-tag" *ngIf="estadoFilter">
+              <i class="bi bi-funnel"></i>
+              Estado: {{ estadoFilter === 'BORRADOR' ? 'Borrador' : 'Cerrada' }}
+              <button class="remove-filter" (click)="estadoFilter = ''; applyFilters()">
+                <i class="bi bi-x"></i>
+              </button>
+            </span>
+          </div>
+        </div>
+
+        <!-- Tabla -->
+        <div class="table-container">
+          <table class="planillas-table">
+            <thead>
+              <tr>
+                <th>Período</th>
+                <th>Estado</th>
+                <th>Empleados</th>
+                <th>Total Descuentos</th>
+                <th>Total a Pagar</th>
+                <th>Fecha Creación</th>
+                <th class="text-center">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let planilla of planillas">
+                <td>
+                  <div class="mes-info">
+                    <div class="mes-icon">
+                      <i class="bi bi-calendar-check"></i>
+                    </div>
+                    <div class="mes-text">
+                      <span class="mes-nombre">{{ getMesLabel(planilla.mes.toString()) }}</span>
+                      <span class="mes-anio">{{ planilla.anio }}</span>
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  <span class="estado-badge" [ngClass]="getEstadoBadgeClass(planilla.estado)">
+                    <i class="bi {{ getEstadoIcon(planilla.estado) }}"></i>
+                    {{ planilla.estado === 'BORRADOR' ? 'Borrador' : 'Cerrada' }}
+                  </span>
+                </td>
+                <td>{{ planilla.totalEmpleados || 0 }} empleados</td>
+                <td>
+                  <span class="monto-descuento">
+                    - {{ planilla.totalDescuentos || 0 | number: '1.2-2' }} Bs
+                  </span>
+                </td>
+                <td>
+                  <span class="monto-total">
+                    {{ planilla.totalAPagar || 0 | number: '1.2-2' }} Bs
+                  </span>
+                </td>
+                <td>
+                  <span class="fecha-creacion">
+                    {{ planilla.creadoEn | date: 'dd/MM/yyyy HH:mm' }}
+                  </span>
+                </td>
+                <td class="text-center">
+                  <div class="action-buttons">
+                    <button
+                      class="action-btn btn-view"
+                      (click)="viewPlanilla(planilla)"
+                      title="Ver detalles"
+                    >
+                      <i class="bi bi-eye"></i>
+                    </button>
+                    <button
+                      class="action-btn btn-cerrar"
+                      (click)="confirmarCerrar(planilla)"
+                      title="Cerrar planilla"
+                      [disabled]="planilla.estado === 'CERRADA'"
+                    >
+                      <i class="bi bi-lock"></i>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+              <tr *ngIf="planillas.length === 0">
+                <td colspan="7" class="empty-state">
+                  <i class="bi bi-inbox"></i>
+                  <p>No hay planillas registradas</p>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Paginación -->
+        <div class="pagination-container" *ngIf="totalItems > itemsPerPage">
+          <div class="pagination-info">
+            <span>
+              Mostrando {{ (currentPage - 1) * itemsPerPage + 1 }} -
+              {{ Math.min(currentPage * itemsPerPage, totalItems) }} de
+              {{ totalItems }} planillas
+            </span>
+            <div class="items-per-page">
+              <label for="itemsPerPage">Mostrar:</label>
+              <select id="itemsPerPage" (change)="changeItemsPerPage($event)" [value]="itemsPerPage">
+                <option value="5">5</option>
+                <option value="10">10</option>
+                <option value="20">20</option>
+              </select>
+            </div>
+          </div>
+          <div class="pagination-controls">
+            <button class="pagination-btn" (click)="previousPage()" [disabled]="currentPage === 1">
+              <i class="bi bi-chevron-left"></i> Anterior
+            </button>
+            <div class="pagination-numbers">
+              <button
+                *ngFor="let page of getPageNumbers()"
+                class="pagination-number"
+                [class.active]="page === currentPage"
+                [class.ellipsis]="page === -1"
+                (click)="page !== -1 && changePage(page)"
+                [disabled]="page === -1"
+              >
+                {{ page === -1 ? '...' : page }}
+              </button>
+            </div>
+            <button class="pagination-btn" (click)="nextPage()" [disabled]="currentPage === totalPages">
+              Siguiente <i class="bi bi-chevron-right"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ═══════════════════════════════════════════════════════════════
+       MODAL: Crear Planilla
+  ════════════════════════════════════════════════════════════════ -->
+  <div class="modal-overlay" *ngIf="showModal" (click)="closeModal()">
+    <div class="modal-container modal-small" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h2><i class="bi bi-plus-circle"></i> Nueva Planilla</h2>
+        <button class="close-btn" (click)="closeModal()">
+          <i class="bi bi-x-lg"></i>
+        </button>
+      </div>
+
+      <form [formGroup]="planillaForm" (ngSubmit)="onSubmit()">
+        <div class="modal-body">
+          <div class="info-card">
+            <i class="bi bi-info-circle"></i>
+            <span>
+              Al crear la planilla se calcularán automáticamente los descuentos
+              de todos los empleados activos basándose en sus asistencias del mes seleccionado.
+            </span>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="mes">Mes *</label>
+              <select
+                id="mes"
+                formControlName="mes"
+                [class.invalid]="planillaForm.get('mes')?.invalid && planillaForm.get('mes')?.touched"
+              >
+                <option value="">Selecciona un mes</option>
+                <option *ngFor="let mes of meses" [value]="mes.value">{{ mes.label }}</option>
+              </select>
+              <span class="error-message"
+                *ngIf="planillaForm.get('mes')?.invalid && planillaForm.get('mes')?.touched">
+                El mes es requerido
+              </span>
+            </div>
+
+            <div class="form-group">
+              <label for="anio">Año *</label>
+              <input
+                type="number"
+                id="anio"
+                formControlName="anio"
+                placeholder="Ej: 2026"
+                min="2020"
+                [class.invalid]="planillaForm.get('anio')?.invalid && planillaForm.get('anio')?.touched"
+              >
+              <span class="error-message"
+                *ngIf="planillaForm.get('anio')?.invalid && planillaForm.get('anio')?.touched">
+                El año es requerido (mínimo 2020)
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn-cancel" (click)="closeModal()" [disabled]="isSubmitting">
+            Cancelar
+          </button>
+          <button type="submit" class="btn-submit" [disabled]="isSubmitting">
+            <span *ngIf="!isSubmitting">
+              <i class="bi bi-check-circle"></i>
+              Generar Planilla
+            </span>
+            <span *ngIf="isSubmitting">
+              <i class="bi bi-arrow-repeat spin"></i>
+              Generando...
+            </span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════
+       MODAL: Ver Detalle de Planilla
+  ════════════════════════════════════════════════════════════════ -->
+  <div class="modal-overlay" *ngIf="showDetailModal" (click)="closeDetailModal()">
+    <div class="modal-container modal-large" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h2>
+          <i class="bi bi-file-earmark-text"></i>
+          Planilla {{ getMesLabel(selectedPlanilla?.mes?.toString() || '') }} {{ selectedPlanilla?.anio }}
+        </h2>
+        <button class="close-btn" (click)="closeDetailModal()">
+          <i class="bi bi-x-lg"></i>
+        </button>
+      </div>
+
+      <div class="modal-body" *ngIf="selectedPlanilla">
+
+        <!-- Resumen -->
+        <div class="detail-section">
+          <h3><i class="bi bi-bar-chart"></i> Resumen</h3>
+          <div class="resumen-grid">
+            <div class="resumen-card">
+              <label>Total Empleados</label>
+              <span>{{ selectedPlanilla.totalEmpleados || 0 }}</span>
+            </div>
+            <div class="resumen-card card-descuento">
+              <label>Total Descuentos</label>
+              <span>- {{ selectedPlanilla.totalDescuentos || 0 | number: '1.2-2' }} Bs</span>
+            </div>
+            <div class="resumen-card card-total">
+              <label>Total a Pagar</label>
+              <span>{{ selectedPlanilla.totalAPagar || 0 | number: '1.2-2' }} Bs</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Info general -->
+        <div class="detail-section">
+          <h3><i class="bi bi-info-circle"></i> Información General</h3>
+          <div class="detail-grid">
+            <div class="detail-item">
+              <label>Período:</label>
+              <span>{{ getMesLabel(selectedPlanilla.mes.toString()) }} {{ selectedPlanilla.anio }}</span>
+            </div>
+            <div class="detail-item">
+              <label>Estado:</label>
+              <span class="estado-badge" [ngClass]="getEstadoBadgeClass(selectedPlanilla.estado)">
+                <i class="bi {{ getEstadoIcon(selectedPlanilla.estado) }}"></i>
+                {{ selectedPlanilla.estado === 'BORRADOR' ? 'Borrador' : 'Cerrada' }}
+              </span>
+            </div>
+            <div class="detail-item">
+              <label>Fecha de Creación:</label>
+              <span>{{ selectedPlanilla.creadoEn | date: 'dd/MM/yyyy HH:mm' }}</span>
+            </div>
+            <div class="detail-item">
+              <label>Fecha de Cierre:</label>
+              <span>{{ selectedPlanilla.cerradoEn ? (selectedPlanilla.cerradoEn | date: 'dd/MM/yyyy HH:mm') : '—' }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tabla de detalles -->
+        <div class="detail-section">
+          <h3><i class="bi bi-people"></i> Detalle por Empleado</h3>
+          <div class="detalles-table-container">
+            <table class="detalles-table">
+              <thead>
+                <tr>
+                  <th>Empleado</th>
+                  <th>Tipo</th>
+                  <th>Salario Base</th>
+                  <th>Días Trabajados</th>
+                  <th>Días Ausente</th>
+                  <th>Descuentos</th>
+                  <th>Total a Pagar</th>
+                  <th class="text-center">Detalle</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let detalle of selectedPlanilla.detalles">
+                  <td>
+                    <div class="empleado-cell">
+                      <div class="empleado-mini-avatar">
+                        {{ detalle.empleado?.nombre?.charAt(0) }}{{ detalle.empleado?.apellido?.charAt(0) }}
+                      </div>
+                      <span>{{ detalle.empleado?.nombre }} {{ detalle.empleado?.apellido }}</span>
+                    </div>
+                  </td>
+                  <td>{{ detalle.empleado?.tipo?.nombre || '—' }}</td>
+                  <td>{{ detalle.salarioBase | number: '1.2-2' }} Bs</td>
+                  <td>{{ detalle.diasTrabajados }}</td>
+                  <td>{{ detalle.diasAusente }}</td>
+                  <td>
+                    <span class="text-danger" *ngIf="detalle.descuentos > 0">
+                      - {{ detalle.descuentos | number: '1.2-2' }} Bs
+                    </span>
+                    <span *ngIf="detalle.descuentos === 0">—</span>
+                  </td>
+                  <td>
+                    <span class="text-success">{{ detalle.totalAPagar | number: '1.2-2' }} Bs</span>
+                  </td>
+                  <td class="text-center">
+                    <button
+                      class="action-btn btn-view"
+                      (click)="verDetalle(detalle.id, selectedPlanilla.id)"
+                      title="Ver detalle completo"
+                    >
+                      <i class="bi bi-eye"></i>
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td colspan="5"><strong>TOTALES</strong></td>
+                  <td>
+                    <span class="text-danger">
+                      - {{ selectedPlanilla.totalDescuentos || 0 | number: '1.2-2' }} Bs
+                    </span>
+                  </td>
+                  <td>
+                    <span class="text-success">
+                      {{ selectedPlanilla.totalAPagar || 0 | number: '1.2-2' }} Bs
+                    </span>
+                  </td>
+                  <td></td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn-cancel" (click)="closeDetailModal()">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════
+       MODAL: Confirmar Cerrar Planilla
+  ════════════════════════════════════════════════════════════════ -->
+  <div class="modal-overlay" *ngIf="showCerrarModal" (click)="closeCerrarModal()">
+    <div class="modal-container modal-small" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h2><i class="bi bi-lock"></i> Cerrar Planilla</h2>
+        <button class="close-btn" (click)="closeCerrarModal()">
+          <i class="bi bi-x-lg"></i>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <div class="cerrar-info">
+          <p>
+            <strong>Período:</strong>
+            {{ getMesLabel(planillaCerrando?.mes?.toString() || '') }} {{ planillaCerrando?.anio }}
+          </p>
+          <p>
+            <strong>Total a Pagar:</strong>
+            <span class="text-success"> {{ planillaCerrando?.totalAPagar || 0 | number: '1.2-2' }} Bs</span>
+          </p>
+          <p>
+            <strong>Empleados:</strong> {{ planillaCerrando?.totalEmpleados || 0 }}
+          </p>
+        </div>
+
+        <div class="warning-card">
+          <i class="bi bi-exclamation-triangle-fill"></i>
+          <span>
+            Esta acción es <strong>irreversible</strong>. Una vez cerrada la planilla
+            quedará como registro histórico y no podrá ser modificada.
+          </span>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn-cancel" (click)="closeCerrarModal()" [disabled]="isSubmitting">
+          Cancelar
+        </button>
+        <button class="btn-submit" (click)="cerrarPlanilla()" [disabled]="isSubmitting">
+          <span *ngIf="!isSubmitting">
+            <i class="bi bi-lock"></i>
+            Confirmar Cierre
+          </span>
+          <span *ngIf="isSubmitting">
+            <i class="bi bi-arrow-repeat spin"></i>
+            Cerrando...
+          </span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+</div>

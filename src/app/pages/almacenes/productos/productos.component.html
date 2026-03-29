@@ -1,0 +1,363 @@
+<div class="dashboard-container">
+  <!-- Sidebar -->
+  <aside class="sidebar" [class.collapsed]="isSidebarCollapsed">
+    <div class="sidebar-header">
+      <div class="brand">
+        <i class="bi bi-shop brand-icon"></i>
+        <span class="brand-text" *ngIf="!isSidebarCollapsed">Distribuidora San Juan</span>
+      </div>
+    </div>
+
+    <div class="search-container" *ngIf="!isSidebarCollapsed">
+      <i class="bi bi-search search-icon"></i>
+      <input type="text" placeholder="Buscar..." class="search-input">
+    </div>
+    <div class="usuarios-btn"
+      (click)="navigate('rrhh/empleados')"
+      *ngIf="currentUser?.rol === 'ADMIN' || currentUser?.rol === 'RRHH'">
+      <i class="bi bi-person-badge"></i>
+      <span *ngIf="!isSidebarCollapsed">Usuarios</span>
+    </div>
+
+    <nav class="sidebar-nav">
+      <div class="nav-section" *ngFor="let item of menuItems">
+        <div 
+          class="nav-item" 
+          [class.expanded]="isMenuExpanded(item.label)"
+          (click)="toggleMenu(item.label)"
+        >
+          <div class="nav-item-content">
+            <i class="bi {{ item.icon }} nav-icon"></i>
+            <span class="nav-label" *ngIf="!isSidebarCollapsed">{{ item.label }}</span>
+          </div>
+        </div>
+
+        <div 
+          class="submenu" 
+          *ngIf="item.children && isMenuExpanded(item.label) && !isSidebarCollapsed"
+        >
+          <div 
+            class="submenu-item" 
+            *ngFor="let child of item.children"
+            (click)="navigate(child.route)"
+          >
+            <i class="bi {{ child.icon }} submenu-icon"></i>
+            <span class="submenu-label">{{ child.label }}</span>
+          </div>
+        </div>
+      </div>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="user-profile">
+        <div class="user-avatar">
+          {{ currentUser?.nombre?.charAt(0) }}{{ currentUser?.apellido?.charAt(0) }}
+        </div>
+        <div class="user-info" *ngIf="!isSidebarCollapsed && currentUser">
+          <p class="user-name">{{ currentUser.nombre }} {{ currentUser.apellido }}</p>
+          <p class="user-role">{{ currentUser.rol }}</p>
+        </div>
+      </div>
+      <button class="logout-btn" (click)="logout()" [title]="isSidebarCollapsed ? 'Cerrar Sesión' : ''">
+        <i class="bi bi-box-arrow-right logout-icon"></i>
+        <span class="logout-text" *ngIf="!isSidebarCollapsed">Cerrar Sesión</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="main-content">
+    <header class="topbar">
+      <button class="menu-toggle" (click)="toggleSidebar()">
+        <i class="bi bi-list"></i>
+      </button>
+      <h1 class="page-title">Productos</h1>
+      <div class="topbar-actions">
+        <button class="btn-primary" (click)="addProducto()">
+          <i class="bi bi-plus-circle"></i>
+          Agregar Producto
+        </button>
+      </div>
+    </header>
+
+    <div class="content-area">
+      <!-- Loading -->
+      <div *ngIf="isLoading" class="loading-container">
+        <div class="spinner"></div>
+        <p>Cargando productos...</p>
+      </div>
+
+      <!-- Lista de Productos -->
+      <div *ngIf="!isLoading" class="productos-container">
+        <div class="productos-header">
+          <h2>Lista de Productos</h2>
+          <p class="productos-count">{{ totalItems }} productos registrados</p>
+        </div>
+
+        <!-- AGREGAR ESTA SECCIÓN DE FILTROS -->
+<div class="filters-section">
+  <div class="filters-container">
+    <div class="filter-group">
+      <label for="searchInput">
+        <i class="bi bi-search"></i>
+        Buscar por nombre:
+      </label>
+      <input 
+        type="text" 
+        id="searchInput"
+        [(ngModel)]="searchTerm"
+        (keyup)="onSearchKeyup($event)"
+        placeholder="Ej: pomo, jarabe..."
+        class="filter-input"
+      >
+    </div>
+
+    <div class="filter-group">
+      <label for="nivelStockSelect">
+        <i class="bi bi-bar-chart"></i>
+        Nivel de stock:
+      </label>
+      <select 
+        id="nivelStockSelect"
+        [(ngModel)]="selectedNivelStock"
+        class="filter-select"
+      >
+        <option *ngFor="let nivel of nivelesStock" [value]="nivel.value">
+          {{ nivel.label }}
+        </option>
+      </select>
+    </div>
+
+    <div class="filter-actions">
+      <button class="btn-filter" (click)="applyFilters()">
+        <i class="bi bi-funnel"></i>
+        Aplicar Filtros
+      </button>
+      <button 
+        class="btn-clear" 
+        (click)="clearFilters()"
+        *ngIf="searchTerm || selectedNivelStock"
+      >
+        <i class="bi bi-x-circle"></i>
+        Limpiar
+      </button>
+    </div>
+  </div>
+
+  <!-- Indicador de filtros activos -->
+  <div class="active-filters" *ngIf="searchTerm || selectedNivelStock">
+    <span class="filter-label">Filtros activos:</span>
+    <span class="filter-tag" *ngIf="searchTerm">
+      <i class="bi bi-search"></i>
+      Nombre: "{{ searchTerm }}"
+      <button class="remove-filter" (click)="searchTerm = ''; applyFilters()">
+        <i class="bi bi-x"></i>
+      </button>
+    </span>
+    <span class="filter-tag" *ngIf="selectedNivelStock">
+      <i class="bi bi-bar-chart"></i>
+      Stock: {{ getNivelStockLabel(selectedNivelStock) }}
+      <button class="remove-filter" (click)="selectedNivelStock = ''; applyFilters()">
+        <i class="bi bi-x"></i>
+      </button>
+    </span>
+  </div>
+</div>
+
+        <div class="table-container">
+          <table class="productos-table">
+            <thead>
+              <tr>
+                <th>Nombre</th>
+                <th>Descripción</th>
+                <th>Stock</th>
+                <th>Precio Unidad</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let producto of productos">
+                <td class="font-semibold">{{ producto.nombre }}</td>
+                <td>{{ producto.descripcion }}</td>
+                <td>
+                  <span class="stock-badge" [class.stock-low]="producto.stock < 10">
+                    {{ producto.stock }} unidades
+                  </span>
+                </td>
+                <td class="precio">Bs. {{ producto.precioUnidad.toFixed(2) }}</td>
+                <td>
+                  <span class="status-badge" [class.status-active]="producto.disponible" [class.status-inactive]="!producto.disponible">
+                    {{ producto.disponible ? 'Disponible' : 'No disponible' }}
+                  </span>
+                </td>
+                <td class="text-center">
+                  <div class="action-buttons">
+                    <!-- <button class="action-btn btn-view" (click)="getProductoById(producto)" title="Ver detalles">
+                      <i class="bi bi-eye"></i>
+                    </button> -->
+                    <button class="action-btn btn-edit" (click)="editProducto(producto)" title="Editar">
+                      <i class="bi bi-pencil"></i>
+                    </button>
+                    <button class="action-btn btn-delete" (click)="deleteProducto(producto)" title="Eliminar">
+                      <i class="bi bi-trash"></i>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+              <tr *ngIf="productos.length === 0">
+                <td colspan="6" class="empty-state">
+                  <i class="bi bi-inbox"></i>
+                  <p>No hay productos registrados</p>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Paginación -->
+        <div class="pagination-container" *ngIf="totalPages > 1">
+          <div class="pagination-info">
+            <span>Mostrando {{ (currentPage - 1) * itemsPerPage + 1 }} - {{ Math.min(currentPage * itemsPerPage, totalItems) }} de {{ totalItems }} productos</span>
+            
+            <div class="items-per-page">
+              <label for="itemsPerPage">Mostrar:</label>
+              <select id="itemsPerPage" (change)="changeItemsPerPage($event)" [value]="itemsPerPage">
+                <option value="5">5</option>
+                <option value="10">10</option>
+                <option value="20">20</option>
+                <option value="50">50</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="pagination-controls">
+            <button 
+              class="pagination-btn" 
+              (click)="previousPage()" 
+              [disabled]="currentPage === 1"
+            >
+              <i class="bi bi-chevron-left"></i>
+              Anterior
+            </button>
+
+            <div class="pagination-numbers">
+              <button 
+                *ngFor="let page of getPageNumbers()" 
+                class="pagination-number" 
+                [class.active]="page === currentPage"
+                [class.ellipsis]="page === -1"
+                (click)="page !== -1 && changePage(page)"
+                [disabled]="page === -1"
+              >
+                {{ page === -1 ? '...' : page }}
+              </button>
+            </div>
+
+            <button 
+              class="pagination-btn" 
+              (click)="nextPage()" 
+              [disabled]="currentPage === totalPages"
+            >
+              Siguiente
+              <i class="bi bi-chevron-right"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Modal para agregar/editar producto -->
+  <div class="modal-overlay" *ngIf="showModal" (click)="closeModal()">
+    <div class="modal-container" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h2>{{ isEditMode ? 'Editar Producto' : 'Agregar Nuevo Producto' }}</h2>
+        <button class="close-btn" (click)="closeModal()">
+          <i class="bi bi-x-lg"></i>
+        </button>
+      </div>
+
+      <form [formGroup]="productoForm" (ngSubmit)="onSubmit()">
+        <div class="modal-body">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="nombre">Nombre del Producto *</label>
+              <input 
+                type="text" 
+                id="nombre" 
+                formControlName="nombre"
+                placeholder="Ej: Pomos de 1 latas de durazno"
+                [class.invalid]="productoForm.get('nombre')?.invalid && productoForm.get('nombre')?.touched"
+              >
+              <span class="error-message" *ngIf="productoForm.get('nombre')?.invalid && productoForm.get('nombre')?.touched">
+                El nombre es requerido (mínimo 3 caracteres)
+              </span>
+            </div>
+
+            <div class="form-group">
+              <label for="precioUnidad">Precio por Unidad (Bs.) *</label>
+              <input 
+                type="number" 
+                id="precioUnidad" 
+                formControlName="precioUnidad"
+                placeholder="0.00"
+                step="0.01"
+                min="0"
+                [class.invalid]="productoForm.get('precioUnidad')?.invalid && productoForm.get('precioUnidad')?.touched"
+              >
+              <span class="error-message" *ngIf="productoForm.get('precioUnidad')?.invalid && productoForm.get('precioUnidad')?.touched">
+                El precio es requerido y debe ser mayor a 0
+              </span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="descripcion">Descripción *</label>
+            <textarea 
+              id="descripcion" 
+              formControlName="descripcion"
+              rows="3"
+              placeholder="Describe el producto..."
+              [class.invalid]="productoForm.get('descripcion')?.invalid && productoForm.get('descripcion')?.touched"
+            ></textarea>
+            <span class="error-message" *ngIf="productoForm.get('descripcion')?.invalid && productoForm.get('descripcion')?.touched">
+              La descripción es requerida (mínimo 5 caracteres)
+            </span>
+          </div>
+
+          <div class="form-group">
+            <label for="stock">Stock Inicial *</label>
+            <input 
+              type="number" 
+              id="stock" 
+              formControlName="stock"
+              placeholder="0"
+              min="0"
+              [class.invalid]="productoForm.get('stock')?.invalid && productoForm.get('stock')?.touched"
+            >
+            <span class="error-message" *ngIf="productoForm.get('stock')?.invalid && productoForm.get('stock')?.touched">
+              El stock es requerido y debe ser mayor o igual a 0
+            </span>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn-cancel" (click)="closeModal()" [disabled]="isSubmitting">
+            Cancelar
+          </button>
+          <button type="submit" class="btn-submit" [disabled]="isSubmitting">
+            <span *ngIf="!isSubmitting">
+              <i class="bi bi-check-circle"></i>
+              {{ isEditMode ? 'Actualizar Producto' : 'Crear Producto' }}
+            </span>
+            <span *ngIf="isSubmitting">
+              <i class="bi bi-arrow-repeat spin"></i>
+              {{ isEditMode ? 'Actualizando...' : 'Guardando...' }}
+            </span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>

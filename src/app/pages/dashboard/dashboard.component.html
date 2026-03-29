@@ -1,0 +1,153 @@
+<div class="dashboard-container">
+  <!-- Sidebar -->
+  <aside class="sidebar" [class.collapsed]="isSidebarCollapsed">
+    <div class="sidebar-header">
+      <div class="brand">
+        <i class="bi bi-shop brand-icon"></i>
+        <span class="brand-text" *ngIf="!isSidebarCollapsed">Distribuidora San Juan</span>
+      </div>
+    </div>
+
+    <div class="search-container" *ngIf="!isSidebarCollapsed">
+      <i class="bi bi-search search-icon"></i>
+      <input type="text" placeholder="Buscar..." class="search-input">
+    </div>
+    <div class="usuarios-btn"
+      (click)="navigate('rrhh/empleados')"
+      *ngIf="currentUser?.rol === 'ADMIN' || currentUser?.rol === 'RRHH'">
+      <i class="bi bi-person-badge"></i>
+      <span *ngIf="!isSidebarCollapsed">Usuarios</span>
+    </div>
+
+    <nav class="sidebar-nav">
+      <div class="nav-section" *ngFor="let item of menuItems">
+        <div 
+          class="nav-item" 
+          [class.expanded]="isMenuExpanded(item.label)"
+          (click)="toggleMenu(item.label)"
+        >
+          <div class="nav-item-content">
+            <i class="bi {{ item.icon }} nav-icon"></i>
+            <span class="nav-label" *ngIf="!isSidebarCollapsed">{{ item.label }}</span>
+          </div>
+        </div>
+
+        <div 
+          class="submenu" 
+          *ngIf="item.children && isMenuExpanded(item.label) && !isSidebarCollapsed"
+        >
+          <div 
+            class="submenu-item" 
+            *ngFor="let child of item.children"
+            (click)="navigate(child.route)"
+          >
+            <i class="bi {{ child.icon }} submenu-icon"></i>
+            <span class="submenu-label">{{ child.label }}</span>
+          </div>
+        </div>
+      </div>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="user-profile">
+        <div class="user-avatar">
+          {{ currentUser?.nombre?.charAt(0) }}{{ currentUser?.apellido?.charAt(0) }}
+        </div>
+        <div class="user-info" *ngIf="!isSidebarCollapsed && currentUser">
+          <p class="user-name">{{ currentUser.nombre }} {{ currentUser.apellido }}</p>
+          <p class="user-role">{{ currentUser.rol }}</p>
+        </div>
+      </div>
+      <button class="logout-btn" (click)="logout()" [title]="isSidebarCollapsed ? 'Cerrar Sesión' : ''">
+        <i class="bi bi-box-arrow-right logout-icon"></i>
+        <span class="logout-text" *ngIf="!isSidebarCollapsed">Cerrar Sesión</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="main-content">
+    <header class="topbar">
+      <button class="menu-toggle" (click)="toggleSidebar()">
+        <i class="bi bi-list"></i>
+      </button>
+      <h1 class="page-title">Dashboard</h1>
+      <div class="topbar-actions">
+        <button class="icon-btn" title="Notificaciones">
+          <i class="bi bi-bell"></i>
+        </button>
+        <button class="icon-btn" title="Configuración">
+          <i class="bi bi-gear"></i>
+        </button>
+      </div>
+    </header>
+
+    <div class="content-area">
+      <!-- Welcome Card -->
+      <div class="welcome-card">
+        <div class="welcome-content">
+          <div class="welcome-avatar">
+            {{ currentUser?.nombre?.charAt(0) }}{{ currentUser?.apellido?.charAt(0) }}
+          </div>
+          <div class="welcome-text">
+            <h2>¡Bienvenido, {{ currentUser?.nombre }} {{ currentUser?.apellido }}!</h2>
+            <p>Es un placer tenerte de vuelta</p>
+          </div>
+        </div>
+        <div class="welcome-info">
+          <div class="info-item">
+            <i class="bi bi-person-badge"></i>
+            <div>
+              <p class="info-label">ROL</p>
+              <p class="info-value">{{ currentUser?.rol }}</p>
+            </div>
+          </div>
+          <div class="info-item">
+            <i class="bi bi-credit-card"></i>
+            <div>
+              <p class="info-label">CÉDULA DE IDENTIDAD</p>
+              <p class="info-value">{{ currentUser?.ci }}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Loading State -->
+      <div *ngIf="isLoading" class="loading-container">
+        <div class="spinner"></div>
+        <p>Cargando estadísticas...</p>
+      </div>
+
+      <!-- Stats Cards -->
+      <div class="stats-grid" *ngIf="!isLoading">
+        <div class="stat-card" *ngFor="let card of statCards">
+          <div class="stat-icon" [style.background]="card.color">
+            <i class="bi {{ card.icon }}"></i>
+          </div>
+          <div class="stat-content">
+            <p class="stat-label">{{ card.label }}</p>
+            <h3 class="stat-value">{{ card.value }}</h3>
+            <p class="stat-subtitle">{{ card.subtitle }}</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Actions -->
+      <div class="quick-actions-section" *ngIf="!isLoading">
+        <h3 class="section-title">Acciones Rápidas</h3>
+        <div class="quick-actions-grid">
+          <div 
+            class="quick-action-card" 
+            *ngFor="let action of quickActions"
+            (click)="executeQuickAction(action)"
+          >
+            <div class="action-icon">
+              <i class="bi {{ action.icon }}"></i>
+            </div>
+            <p class="action-label">{{ action.label }}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>

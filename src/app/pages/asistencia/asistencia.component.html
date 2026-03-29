@@ -1,0 +1,557 @@
+<div class="dashboard-container">
+  <!-- Sidebar -->
+  <aside class="sidebar" [class.collapsed]="isSidebarCollapsed">
+    <div class="sidebar-header">
+      <div class="brand">
+        <i class="bi bi-shop brand-icon"></i>
+        <span class="brand-text" *ngIf="!isSidebarCollapsed">Distribuidora San Juan</span>
+      </div>
+    </div>
+
+    <div class="search-container" *ngIf="!isSidebarCollapsed">
+      <i class="bi bi-search search-icon"></i>
+      <input type="text" placeholder="Buscar..." class="search-input">
+    </div>
+    <div class="usuarios-btn"
+      (click)="navigate('rrhh/empleados')"
+      *ngIf="currentUser?.rol === 'ADMIN' || currentUser?.rol === 'RRHH'">
+      <i class="bi bi-person-badge"></i>
+      <span *ngIf="!isSidebarCollapsed">Usuarios</span>
+    </div>
+
+    <nav class="sidebar-nav">
+      <div class="nav-section" *ngFor="let item of menuItems">
+        <div
+          class="nav-item"
+          [class.expanded]="isMenuExpanded(item.label)"
+          (click)="toggleMenu(item.label)"
+        >
+          <div class="nav-item-content">
+            <i class="bi {{ item.icon }} nav-icon"></i>
+            <span class="nav-label" *ngIf="!isSidebarCollapsed">{{ item.label }}</span>
+          </div>
+        </div>
+
+        <div
+          class="submenu"
+          *ngIf="item.children && isMenuExpanded(item.label) && !isSidebarCollapsed"
+        >
+          <div
+            class="submenu-item"
+            *ngFor="let child of item.children"
+            (click)="navigate(child.route)"
+          >
+            <i class="bi {{ child.icon }} submenu-icon"></i>
+            <span class="submenu-label">{{ child.label }}</span>
+          </div>
+        </div>
+      </div>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="user-profile">
+        <div class="user-avatar">
+          {{ currentUser?.nombre?.charAt(0) }}{{ currentUser?.apellido?.charAt(0) }}
+        </div>
+        <div class="user-info" *ngIf="!isSidebarCollapsed && currentUser">
+          <p class="user-name">{{ currentUser.nombre }} {{ currentUser.apellido }}</p>
+          <p class="user-role">{{ currentUser.rol }}</p>
+        </div>
+      </div>
+      <button class="logout-btn" (click)="logout()" [title]="isSidebarCollapsed ? 'Cerrar Sesión' : ''">
+        <i class="bi bi-box-arrow-right logout-icon"></i>
+        <span class="logout-text" *ngIf="!isSidebarCollapsed">Cerrar Sesión</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="main-content">
+    <header class="topbar">
+      <button class="menu-toggle" (click)="toggleSidebar()">
+        <i class="bi bi-list"></i>
+      </button>
+      <h1 class="page-title">Asistencia</h1>
+      <div class="topbar-actions">
+        <button class="btn-primary" (click)="addAsistencia()">
+          <i class="bi bi-plus-circle"></i>
+          Registrar Asistencia
+        </button>
+      </div>
+    </header>
+
+    <div class="content-area">
+      <!-- Loading -->
+      <div *ngIf="isLoading" class="loading-container">
+        <div class="spinner"></div>
+        <p>Cargando asistencias...</p>
+      </div>
+
+      <!-- Lista de Asistencias -->
+      <div *ngIf="!isLoading" class="asistencias-container">
+        <div class="asistencias-header">
+          <h2>Lista de Asistencias</h2>
+          <p class="asistencias-count">{{ totalItems }} registros encontrados</p>
+        </div>
+
+        <!-- Filtros -->
+        <div class="filters-section">
+          <div class="filters-container-dates">
+
+            <div class="filter-group">
+              <label for="searchEmpleado">
+                <i class="bi bi-search"></i>
+                Buscar empleado:
+              </label>
+              <input
+                type="text"
+                id="searchEmpleado"
+                [(ngModel)]="searchEmpleado"
+                (keyup)="onSearchKeyup($event)"
+                placeholder="Ej: Juan, Pérez..."
+                class="filter-input"
+              >
+            </div>
+
+            <div class="filter-group">
+              <label for="estadoFilter">
+                <i class="bi bi-funnel"></i>
+                Estado:
+              </label>
+              <select
+                id="estadoFilter"
+                [(ngModel)]="estadoFilter"
+                class="filter-input"
+              >
+                <option value="">Todos los estados</option>
+                <option *ngFor="let estado of estadosAsistencia" [value]="estado.value">
+                  {{ estado.label }}
+                </option>
+              </select>
+            </div>
+
+            <div class="filter-group">
+              <label for="fechaFilter">
+                <i class="bi bi-calendar-event"></i>
+                Fecha:
+              </label>
+              <input
+                type="date"
+                id="fechaFilter"
+                [(ngModel)]="fechaFilter"
+                class="filter-input"
+              >
+            </div>
+
+            <div class="filter-actions">
+              <button class="btn-filter" (click)="applyFilters()">
+                <i class="bi bi-funnel"></i>
+                Aplicar
+              </button>
+              <button
+                class="btn-clear"
+                (click)="clearFilters()"
+                *ngIf="searchEmpleado || estadoFilter || fechaFilter"
+              >
+                <i class="bi bi-x-circle"></i>
+                Limpiar
+              </button>
+            </div>
+
+          </div>
+
+          <!-- Filtros activos -->
+          <div class="active-filters" *ngIf="searchEmpleado || estadoFilter || fechaFilter">
+            <span class="filter-label">Filtros activos:</span>
+            <span class="filter-tag" *ngIf="searchEmpleado">
+              <i class="bi bi-search"></i>
+              Empleado: "{{ searchEmpleado }}"
+              <button class="remove-filter" (click)="searchEmpleado = ''; applyFilters()">
+                <i class="bi bi-x"></i>
+              </button>
+            </span>
+            <span class="filter-tag" *ngIf="estadoFilter">
+              <i class="bi bi-funnel"></i>
+              Estado: {{ getEstadoLabel(estadoFilter) }}
+              <button class="remove-filter" (click)="estadoFilter = ''; applyFilters()">
+                <i class="bi bi-x"></i>
+              </button>
+            </span>
+            <span class="filter-tag" *ngIf="fechaFilter">
+              <i class="bi bi-calendar-event"></i>
+              Fecha: {{ formatDate(fechaFilter) }}
+              <button class="remove-filter" (click)="fechaFilter = ''; applyFilters()">
+                <i class="bi bi-x"></i>
+              </button>
+            </span>
+          </div>
+        </div>
+
+        <!-- Tabla -->
+        <div class="table-container">
+          <table class="asistencias-table">
+            <thead>
+              <tr>
+                <th>Empleado</th>
+                <th>Fecha</th>
+                <th>Estado</th>
+                <th>Observación</th>
+                <th>Registrado</th>
+                <th class="text-center">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let asistencia of asistencias">
+                <td>
+                  <div class="empleado-info">
+                    <div class="empleado-avatar">
+                      {{ asistencia.empleado?.nombre?.charAt(0) }}{{ asistencia.empleado?.apellido?.charAt(0) }}
+                    </div>
+                    <span>{{ asistencia.empleado?.nombre }} {{ asistencia.empleado?.apellido }}</span>
+                  </div>
+                </td>
+                <td>
+                  <div class="fecha-info">
+                    <i class="bi bi-calendar3"></i>
+                    {{ asistencia.fecha | date: 'dd/MM/yyyy' }}
+                  </div>
+                </td>
+                <td>
+                  <span class="estado-badge" [ngClass]="getEstadoBadgeClass(asistencia.estado)">
+                    <i class="bi {{ getEstadoIcon(asistencia.estado) }}"></i>
+                    {{ getEstadoLabel(asistencia.estado) }}
+                  </span>
+                </td>
+                <td>
+                  <span class="observacion-text" [title]="asistencia.observacion || ''">
+                    {{ asistencia.observacion || '—' }}
+                  </span>
+                </td>
+                <td>
+                  <span class="fecha-creacion">
+                    {{ asistencia.creadoEn | date: 'dd/MM/yyyy HH:mm' }}
+                  </span>
+                </td>
+                <td class="text-center">
+                  <div class="action-buttons">
+                    <button
+                      class="action-btn btn-view"
+                      (click)="viewAsistencia(asistencia)"
+                      title="Ver detalles"
+                    >
+                      <i class="bi bi-eye"></i>
+                    </button>
+                    <button
+                      class="action-btn btn-edit"
+                      (click)="editObservacion(asistencia)"
+                      title="Editar observación"
+                    >
+                      <i class="bi bi-pencil"></i>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+              <tr *ngIf="asistencias.length === 0">
+                <td colspan="6" class="empty-state">
+                  <i class="bi bi-inbox"></i>
+                  <p>No hay registros de asistencia</p>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Paginación -->
+        <div class="pagination-container" *ngIf="totalItems > itemsPerPage">
+          <div class="pagination-info">
+            <span>
+              Mostrando {{ (currentPage - 1) * itemsPerPage + 1 }} -
+              {{ Math.min(currentPage * itemsPerPage, totalItems) }} de
+              {{ totalItems }} registros
+            </span>
+            <div class="items-per-page">
+              <label for="itemsPerPage">Mostrar:</label>
+              <select id="itemsPerPage" (change)="changeItemsPerPage($event)" [value]="itemsPerPage">
+                <option value="5">5</option>
+                <option value="10">10</option>
+                <option value="20">20</option>
+                <option value="50">50</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="pagination-controls">
+            <button class="pagination-btn" (click)="previousPage()" [disabled]="currentPage === 1">
+              <i class="bi bi-chevron-left"></i>
+              Anterior
+            </button>
+
+            <div class="pagination-numbers">
+              <button
+                *ngFor="let page of getPageNumbers()"
+                class="pagination-number"
+                [class.active]="page === currentPage"
+                [class.ellipsis]="page === -1"
+                (click)="page !== -1 && changePage(page)"
+                [disabled]="page === -1"
+              >
+                {{ page === -1 ? '...' : page }}
+              </button>
+            </div>
+
+            <button class="pagination-btn" (click)="nextPage()" [disabled]="currentPage === totalPages">
+              Siguiente
+              <i class="bi bi-chevron-right"></i>
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </main>
+
+  <!-- ═══════════════════════════════════════════════════════════════
+       MODAL: Registrar Asistencia
+  ════════════════════════════════════════════════════════════════ -->
+  <div class="modal-overlay" *ngIf="showModal" (click)="closeModal()">
+    <div class="modal-container modal-large" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h2><i class="bi bi-calendar-check"></i> Registrar Asistencia</h2>
+        <button class="close-btn" (click)="closeModal()">
+          <i class="bi bi-x-lg"></i>
+        </button>
+      </div>
+
+      <form [formGroup]="asistenciaForm" (ngSubmit)="onSubmit()">
+        <div class="modal-body">
+
+          <!-- Empleado (autocomplete) -->
+          <div class="form-group autocomplete-container">
+            <label for="empleadoSearch">Empleado *</label>
+            <input
+              type="text"
+              id="empleadoSearch"
+              formControlName="empleadoSearch"
+              placeholder="Buscar empleado..."
+              (input)="onEmpleadoSearch($event)"
+              (focus)="onEmpleadoFocus()"
+              autocomplete="off"
+              [class.invalid]="asistenciaForm.get('empleadoSearch')?.invalid && asistenciaForm.get('empleadoSearch')?.touched"
+            >
+
+            <div class="autocomplete-dropdown" *ngIf="showEmpleadosDropdown && filteredEmpleados.length > 0">
+              <div
+                class="autocomplete-item"
+                *ngFor="let empleado of filteredEmpleados"
+                (click)="selectEmpleado(empleado)"
+              >
+                <div class="autocomplete-item-content">
+                  <div class="autocomplete-avatar">
+                    {{ empleado.nombre.charAt(0) }}{{ empleado.apellido.charAt(0) }}
+                  </div>
+                  <div>
+                    <p class="autocomplete-name">{{ empleado.nombre }} {{ empleado.apellido }}</p>
+                    <p class="autocomplete-details">
+                      <i class="bi bi-card-text"></i> CI: {{ empleado.ci }} •
+                      <i class="bi bi-briefcase"></i> {{ empleado.rol }}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <span class="error-message"
+              *ngIf="asistenciaForm.get('empleadoSearch')?.invalid && asistenciaForm.get('empleadoSearch')?.touched">
+              Debes seleccionar un empleado
+            </span>
+
+            <div class="selected-empleado" *ngIf="selectedEmpleado">
+              <i class="bi bi-check-circle-fill"></i>
+              <span>{{ selectedEmpleado.nombre }} {{ selectedEmpleado.apellido }}</span>
+            </div>
+          </div>
+
+          <!-- Estado -->
+          <div class="form-group">
+            <label for="estado">Estado de Asistencia *</label>
+            <div class="estado-options">
+              <label
+                *ngFor="let estado of estadosAsistencia"
+                class="estado-option"
+                [class.selected]="asistenciaForm.get('estado')?.value === estado.value"
+              >
+                <input
+                  type="radio"
+                  [value]="estado.value"
+                  formControlName="estado"
+                  hidden
+                >
+                <span class="estado-option-badge" [ngClass]="getEstadoBadgeClass(estado.value)">
+                  <i class="bi {{ getEstadoIcon(estado.value) }}"></i>
+                  {{ estado.label }}
+                </span>
+              </label>
+            </div>
+            <span class="error-message"
+              *ngIf="asistenciaForm.get('estado')?.invalid && asistenciaForm.get('estado')?.touched">
+              Debes seleccionar un estado
+            </span>
+          </div>
+
+          <!-- Observación -->
+          <div class="form-group">
+            <label for="observacion">Observación (opcional)</label>
+            <textarea
+              id="observacion"
+              formControlName="observacion"
+              rows="3"
+              placeholder="Ej: Llegó tarde por problemas de transporte..."
+            ></textarea>
+          </div>
+
+          <!-- Info de fecha -->
+          <div class="fecha-info-card">
+            <i class="bi bi-info-circle"></i>
+            <span>La asistencia se registrará para el día de <strong>hoy</strong>: {{ today | date: 'dd/MM/yyyy' }}</span>
+          </div>
+
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn-cancel" (click)="closeModal()" [disabled]="isSubmitting">
+            Cancelar
+          </button>
+          <button type="submit" class="btn-submit" [disabled]="isSubmitting">
+            <span *ngIf="!isSubmitting">
+              <i class="bi bi-check-circle"></i>
+              Registrar Asistencia
+            </span>
+            <span *ngIf="isSubmitting">
+              <i class="bi bi-arrow-repeat spin"></i>
+              Registrando...
+            </span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════
+       MODAL: Ver Detalles
+  ════════════════════════════════════════════════════════════════ -->
+  <div class="modal-overlay" *ngIf="showDetailModal" (click)="closeDetailModal()">
+    <div class="modal-container modal-medium" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h2><i class="bi bi-eye"></i> Detalles de Asistencia</h2>
+        <button class="close-btn" (click)="closeDetailModal()">
+          <i class="bi bi-x-lg"></i>
+        </button>
+      </div>
+
+      <div class="modal-body" *ngIf="selectedAsistencia">
+
+        <div class="detail-section">
+          <h3><i class="bi bi-person-circle"></i> Información del Empleado</h3>
+          <div class="detail-grid">
+            <div class="detail-item">
+              <label>Nombre Completo:</label>
+              <span>{{ selectedAsistencia.empleado?.nombre }} {{ selectedAsistencia.empleado?.apellido }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="detail-section">
+          <h3><i class="bi bi-calendar-check"></i> Información de Asistencia</h3>
+          <div class="detail-grid">
+            <div class="detail-item">
+              <label>Fecha:</label>
+              <span>{{ selectedAsistencia.fecha | date: 'dd/MM/yyyy' }}</span>
+            </div>
+            <div class="detail-item">
+              <label>Estado:</label>
+              <span class="estado-badge" [ngClass]="getEstadoBadgeClass(selectedAsistencia.estado)">
+                <i class="bi {{ getEstadoIcon(selectedAsistencia.estado) }}"></i>
+                {{ getEstadoLabel(selectedAsistencia.estado) }}
+              </span>
+            </div>
+            <div class="detail-item">
+              <label>Registrado el:</label>
+              <span>{{ selectedAsistencia.creadoEn | date: 'dd/MM/yyyy HH:mm' }}</span>
+            </div>
+            <div class="detail-item full-width">
+              <label>Observación:</label>
+              <span>{{ selectedAsistencia.observacion || 'Sin observación' }}</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn-cancel" (click)="closeDetailModal()">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════
+       MODAL: Editar Observación
+  ════════════════════════════════════════════════════════════════ -->
+  <div class="modal-overlay" *ngIf="showEditModal" (click)="closeEditModal()">
+    <div class="modal-container modal-small" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h2><i class="bi bi-pencil"></i> Editar Observación</h2>
+        <button class="close-btn" (click)="closeEditModal()">
+          <i class="bi bi-x-lg"></i>
+        </button>
+      </div>
+
+      <form [formGroup]="editForm" (ngSubmit)="onSubmitEdit()">
+        <div class="modal-body">
+          <div class="estado-info">
+            <p>
+              <strong>Empleado:</strong>
+              {{ asistenciaEditing?.empleado?.nombre }} {{ asistenciaEditing?.empleado?.apellido }}
+            </p>
+            <p>
+              <strong>Fecha:</strong>
+              {{ asistenciaEditing?.fecha | date: 'dd/MM/yyyy' }}
+            </p>
+            <p>
+              <strong>Estado:</strong>
+              <span class="estado-badge" [ngClass]="getEstadoBadgeClass(asistenciaEditing?.estado || '')">
+                {{ getEstadoLabel(asistenciaEditing?.estado || '') }}
+              </span>
+            </p>
+          </div>
+
+          <div class="form-group">
+            <label for="observacionEdit">Observación</label>
+            <textarea
+              id="observacionEdit"
+              formControlName="observacion"
+              rows="3"
+              placeholder="Escribe una observación..."
+            ></textarea>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn-cancel" (click)="closeEditModal()" [disabled]="isSubmitting">
+            Cancelar
+          </button>
+          <button type="submit" class="btn-submit" [disabled]="isSubmitting">
+            <span *ngIf="!isSubmitting">
+              <i class="bi bi-check-circle"></i>
+              Guardar
+            </span>
+            <span *ngIf="isSubmitting">
+              <i class="bi bi-arrow-repeat spin"></i>
+              Guardando...
+            </span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+</div>

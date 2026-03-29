@@ -1,0 +1,537 @@
+<div class="dashboard-container">
+  <!-- Sidebar -->
+  <aside class="sidebar" [class.collapsed]="isSidebarCollapsed">
+    <div class="sidebar-header">
+      <div class="brand">
+        <i class="bi bi-shop brand-icon"></i>
+        <span class="brand-text" *ngIf="!isSidebarCollapsed">Distribuidora San Juan</span>
+      </div>
+    </div>
+
+    <div class="search-container" *ngIf="!isSidebarCollapsed">
+      <i class="bi bi-search search-icon"></i>
+      <input type="text" placeholder="Buscar..." class="search-input">
+    </div>
+    <div class="usuarios-btn"
+      (click)="navigate('rrhh/empleados')"
+      *ngIf="currentUser?.rol === 'ADMIN' || currentUser?.rol === 'RRHH'">
+      <i class="bi bi-person-badge"></i>
+      <span *ngIf="!isSidebarCollapsed">Usuarios</span>
+    </div>
+
+    <nav class="sidebar-nav">
+      <div class="nav-section" *ngFor="let item of menuItems">
+        <div 
+          class="nav-item" 
+          [class.expanded]="isMenuExpanded(item.label)"
+          (click)="toggleMenu(item.label)"
+        >
+          <div class="nav-item-content">
+            <i class="bi {{ item.icon }} nav-icon"></i>
+            <span class="nav-label" *ngIf="!isSidebarCollapsed">{{ item.label }}</span>
+          </div>
+        </div>
+
+        <div 
+          class="submenu" 
+          *ngIf="item.children && isMenuExpanded(item.label) && !isSidebarCollapsed"
+        >
+          <div 
+            class="submenu-item" 
+            *ngFor="let child of item.children"
+            (click)="navigate(child.route)"
+          >
+            <i class="bi {{ child.icon }} submenu-icon"></i>
+            <span class="submenu-label">{{ child.label }}</span>
+          </div>
+        </div>
+      </div>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="user-profile">
+        <div class="user-avatar">
+          {{ currentUser?.nombre?.charAt(0) }}{{ currentUser?.apellido?.charAt(0) }}
+        </div>
+        <div class="user-info" *ngIf="!isSidebarCollapsed && currentUser">
+          <p class="user-name">{{ currentUser.nombre }} {{ currentUser.apellido }}</p>
+          <p class="user-role">{{ currentUser.rol }}</p>
+        </div>
+      </div>
+      <button class="logout-btn" (click)="logout()" [title]="isSidebarCollapsed ? 'Cerrar Sesión' : ''">
+        <i class="bi bi-box-arrow-right logout-icon"></i>
+        <span class="logout-text" *ngIf="!isSidebarCollapsed">Cerrar Sesión</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="main-content">
+    <header class="topbar">
+      <button class="menu-toggle" (click)="toggleSidebar()">
+        <i class="bi bi-list"></i>
+      </button>
+      <h1 class="page-title">Empleados</h1>
+      <div class="topbar-actions">
+        <button class="btn-primary" (click)="addEmpleado()">
+          <i class="bi bi-plus-circle"></i>
+          Nuevo Empleado
+        </button>
+      </div>
+    </header>
+
+    <div class="content-area">
+      <!-- Loading -->
+      <div *ngIf="isLoading" class="loading-container">
+        <div class="spinner"></div>
+        <p>Cargando empleados...</p>
+      </div>
+
+      <!-- Lista de Empleados -->
+      <div *ngIf="!isLoading" class="empleados-container">
+        <div class="empleados-header">
+          <h2>Lista de Empleados</h2>
+          <p class="empleados-count">{{ totalItems }} empleados registrados</p>
+        </div>
+
+        <!-- AGREGAR ESTA SECCIÓN DE FILTROS -->
+<div class="filters-section">
+  <div class="filters-container">
+    <div class="filter-group">
+      <label for="searchInput">
+        <i class="bi bi-search"></i>
+        Buscar por nombre:
+      </label>
+      <input 
+        type="text" 
+        id="searchInput"
+        [(ngModel)]="searchTerm"
+        (keyup)="onSearchKeyup($event)"
+        placeholder="Ej: Juan, María..."
+        class="filter-input"
+      >
+    </div>
+
+    <div class="filter-group">
+      <label for="rolSelect">
+        <i class="bi bi-person-badge"></i>
+        Rol del empleado:
+      </label>
+      <select 
+        id="rolSelect"
+        [(ngModel)]="selectedRol"
+        class="filter-select"
+      >
+        <option *ngFor="let rol of rolesEmpleado" [value]="rol.value">
+          {{ rol.label }}
+        </option>
+      </select>
+    </div>
+
+    <div class="filter-actions">
+      <button class="btn-filter" (click)="applyFilters()">
+        <i class="bi bi-funnel"></i>
+        Aplicar Filtros
+      </button>
+      <button 
+        class="btn-clear" 
+        (click)="clearFilters()"
+        *ngIf="searchTerm || selectedRol"
+      >
+        <i class="bi bi-x-circle"></i>
+        Limpiar
+      </button>
+    </div>
+  </div>
+
+  <!-- Indicador de filtros activos -->
+  <div class="active-filters" *ngIf="searchTerm || selectedRol">
+    <span class="filter-label">Filtros activos:</span>
+    <span class="filter-tag" *ngIf="searchTerm">
+      <i class="bi bi-search"></i>
+      Nombre: "{{ searchTerm }}"
+      <button class="remove-filter" (click)="searchTerm = ''; applyFilters()">
+        <i class="bi bi-x"></i>
+      </button>
+    </span>
+    <span class="filter-tag" *ngIf="selectedRol">
+      <i class="bi bi-person-badge"></i>
+      Rol: {{ getRolLabel(selectedRol) }}
+      <button class="remove-filter" (click)="selectedRol = ''; applyFilters()">
+        <i class="bi bi-x"></i>
+      </button>
+    </span>
+  </div>
+</div>
+
+
+        <div class="table-container">
+          <table class="empleados-table">
+            <thead>
+              <tr>
+                <th>N°</th>
+                <th>Nombre Completo</th>
+                <th>CI</th>
+                <th>Rol</th>
+                <th>Sueldo</th>
+                <th>Tipo</th>
+                <th>Fecha Ingreso</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let empleado of empleados, let i = index">
+                <td class="font-semibold">{{ i+1 }}</td>
+                <td>
+                  <div class="empleado-info">
+                    <i class="bi bi-person-circle"></i>
+                    <div>
+                      <p class="empleado-nombre">{{ empleado.nombre }} {{ empleado.apellido }}</p>
+                    </div>
+                  </div>
+                </td>
+                <td>{{ empleado.ci }}</td>
+                <td>
+                  <span class="rol-badge" [ngClass]="getRolBadgeClass(empleado.rol)">
+                    {{ getRolLabel(empleado.rol) }}
+                  </span>
+                </td>
+                <td class="sueldo-cell">Bs. {{ empleado.sueldo.toFixed(2) }}</td>
+                <td>{{ empleado.tipo?.nombre || 'N/A' }}</td>
+                <td>
+                  <i class="bi bi-calendar3"></i>
+                  {{ empleado.fechaIngreso ? (empleado.fechaIngreso | date: 'dd/MM/yyyy') : 'N/A' }}
+                </td>
+                <td>
+                  <span class="estado-badge" [ngClass]="empleado.isActive ? 'badge-active' : 'badge-inactive'">
+                    {{ empleado.isActive ? 'Activo' : 'Inactivo' }}
+                  </span>
+                </td>
+                <td class="text-center">
+                  <div class="action-buttons">
+                    <button class="action-btn btn-view" (click)="viewEmpleado(empleado)" title="Ver detalles">
+                      <i class="bi bi-eye"></i>
+                    </button>
+                    <button class="action-btn btn-edit" (click)="editEmpleado(empleado)" title="Editar">
+                      <i class="bi bi-pencil"></i>
+                    </button>
+                    <button class="action-btn btn-delete" (click)="deleteEmpleado(empleado)" title="Eliminar">
+                      <i class="bi bi-trash"></i>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+              <tr *ngIf="empleados.length === 0">
+                <td colspan="9" class="empty-state">
+                  <i class="bi bi-inbox"></i>
+                  <p>No hay empleados registrados</p>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Paginación -->
+        <div class="pagination-container" *ngIf="totalItems > itemsPerPage">
+          <div class="pagination-info">
+            <span>Mostrando {{ (currentPage - 1) * itemsPerPage + 1 }} - {{ Math.min(currentPage * itemsPerPage, totalItems) }} de {{ totalItems }} empleados</span>
+            
+            <div class="items-per-page">
+              <label for="itemsPerPage">Mostrar:</label>
+              <select id="itemsPerPage" (change)="changeItemsPerPage($event)" [value]="itemsPerPage">
+                <option value="5">5</option>
+                <option value="10">10</option>
+                <option value="20">20</option>
+                <option value="50">50</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="pagination-controls">
+            <button 
+              class="pagination-btn" 
+              (click)="previousPage()" 
+              [disabled]="currentPage === 1"
+            >
+              <i class="bi bi-chevron-left"></i>
+              Anterior
+            </button>
+
+            <div class="pagination-numbers">
+              <button 
+                *ngFor="let page of getPageNumbers()" 
+                class="pagination-number" 
+                [class.active]="page === currentPage"
+                [class.ellipsis]="page === -1"
+                (click)="page !== -1 && changePage(page)"
+                [disabled]="page === -1"
+              >
+                {{ page === -1 ? '...' : page }}
+              </button>
+            </div>
+
+            <button 
+              class="pagination-btn" 
+              (click)="nextPage()" 
+              [disabled]="currentPage === totalPages"
+            >
+              Siguiente
+              <i class="bi bi-chevron-right"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Modal para crear/editar empleado -->
+  <div class="modal-overlay" *ngIf="showModal" (click)="closeModal()">
+    <div class="modal-container modal-large" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h2>{{ isEditMode ? 'Editar Empleado' : 'Crear Nuevo Empleado' }}</h2>
+        <button class="close-btn" (click)="closeModal()">
+          <i class="bi bi-x-lg"></i>
+        </button>
+      </div>
+
+      <form [formGroup]="empleadoForm" (ngSubmit)="onSubmit()">
+        <div class="modal-body">
+          <div class="form-row">
+            <!-- Nombre -->
+            <div class="form-group">
+              <label for="nombre">Nombre *</label>
+              <input 
+                type="text" 
+                id="nombre" 
+                formControlName="nombre"
+                placeholder="Ej: Juan"
+                [class.invalid]="empleadoForm.get('nombre')?.invalid && empleadoForm.get('nombre')?.touched"
+              >
+              <span class="error-message" *ngIf="empleadoForm.get('nombre')?.invalid && empleadoForm.get('nombre')?.touched">
+                El nombre es requerido (mínimo 2 caracteres)
+              </span>
+            </div>
+
+            <!-- Apellido -->
+            <div class="form-group">
+              <label for="apellido">Apellido *</label>
+              <input 
+                type="text" 
+                id="apellido" 
+                formControlName="apellido"
+                placeholder="Ej: Pérez"
+                [class.invalid]="empleadoForm.get('apellido')?.invalid && empleadoForm.get('apellido')?.touched"
+              >
+              <span class="error-message" *ngIf="empleadoForm.get('apellido')?.invalid && empleadoForm.get('apellido')?.touched">
+                El apellido es requerido (mínimo 2 caracteres)
+              </span>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <!-- CI -->
+            <div class="form-group">
+              <label for="ci">Carnet de Identidad *</label>
+              <input 
+                type="text" 
+                id="ci" 
+                autocomplete="off"
+                formControlName="ci"
+                placeholder="Ej: 7932816"
+                [class.invalid]="empleadoForm.get('ci')?.invalid && empleadoForm.get('ci')?.touched"
+              >
+              <span class="error-message" *ngIf="empleadoForm.get('ci')?.invalid && empleadoForm.get('ci')?.touched">
+                El CI es requerido (mínimo 5 caracteres)
+              </span>
+            </div>
+
+            <!-- Password -->
+            <div class="form-group">
+              <label for="password">
+                Contraseña {{ isEditMode ? '(dejar vacío para no cambiar)' : '*' }}
+              </label>
+              <input 
+                type="password" 
+                id="password"
+                autocomplete="new-password"
+                formControlName="password"
+                placeholder="Mínimo 6 caracteres"
+                [class.invalid]="empleadoForm.get('password')?.invalid && empleadoForm.get('password')?.touched"
+              >
+              <span class="error-message" *ngIf="empleadoForm.get('password')?.invalid && empleadoForm.get('password')?.touched">
+                La contraseña es requerida (mínimo 6 caracteres)
+              </span>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <!-- Rol -->
+            <div class="form-group">
+              <label for="rol">Rol *</label>
+              <select 
+                id="rol" 
+                formControlName="rol"
+                [class.invalid]="empleadoForm.get('rol')?.invalid && empleadoForm.get('rol')?.touched"
+              >
+                <option value="">Selecciona un rol</option>
+                <option *ngFor="let rol of roles" [value]="rol.value">
+                  {{ rol.label }}
+                </option>
+              </select>
+              <span class="error-message" *ngIf="empleadoForm.get('rol')?.invalid && empleadoForm.get('rol')?.touched">
+                El rol es requerido
+              </span>
+            </div>
+
+            <!-- Tipo de Empleado -->
+            <div class="form-group">
+              <label for="tipoId">Tipo de Empleado *</label>
+              <select 
+                id="tipoId" 
+                formControlName="tipoId"
+                placeholder="Selecciona un tipo"
+                [class.invalid]="empleadoForm.get('tipoId')?.invalid && empleadoForm.get('tipoId')?.touched"
+              >
+                <option value="">Selecciona un tipo</option>
+                <option *ngFor="let tipo of tiposEmpleado" [value]="tipo.id">
+                  {{ tipo.nombre }}
+                </option>
+              </select>
+              <span class="error-message" *ngIf="empleadoForm.get('tipoId')?.invalid && empleadoForm.get('tipoId')?.touched">
+                El tipo de empleado es requerido
+              </span>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <!-- Sueldo -->
+            <div class="form-group">
+              <label for="sueldo">Sueldo (Bs.) *</label>
+              <input 
+                type="number" 
+                id="sueldo" 
+                formControlName="sueldo"
+                placeholder="Ej: 2500"
+                step="0.01"
+                min="0"
+                [class.invalid]="empleadoForm.get('sueldo')?.invalid && empleadoForm.get('sueldo')?.touched"
+              >
+              <span class="error-message" *ngIf="empleadoForm.get('sueldo')?.invalid && empleadoForm.get('sueldo')?.touched">
+                El sueldo es requerido (debe ser mayor o igual a 0)
+              </span>
+            </div>
+
+            <!-- Fecha de Ingreso -->
+            <div class="form-group">
+              <label for="fechaIngreso">Fecha de Ingreso *</label>
+              <input 
+                type="date" 
+                id="fechaIngreso" 
+                formControlName="fechaIngreso"
+                [class.invalid]="empleadoForm.get('fechaIngreso')?.invalid && empleadoForm.get('fechaIngreso')?.touched"
+              >
+              <span class="error-message" *ngIf="empleadoForm.get('fechaIngreso')?.invalid && empleadoForm.get('fechaIngreso')?.touched">
+                La fecha de ingreso es requerida
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn-cancel" (click)="closeModal()" [disabled]="isSubmitting">
+            Cancelar
+          </button>
+          <button type="submit" class="btn-submit" [disabled]="isSubmitting">
+            <span *ngIf="!isSubmitting">
+              <i class="bi bi-check-circle"></i>
+              {{ isEditMode ? 'Actualizar' : 'Crear' }} Empleado
+            </span>
+            <span *ngIf="isSubmitting">
+              <i class="bi bi-arrow-repeat spin"></i>
+              {{ isEditMode ? 'Actualizando...' : 'Creando...' }}
+            </span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal para ver detalles del empleado -->
+  <div class="modal-overlay" *ngIf="showDetailModal" (click)="closeDetailModal()">
+    <div class="modal-container modal-medium" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h2>Detalles del Empleado #{{ selectedEmpleado?.id }}</h2>
+        <button class="close-btn" (click)="closeDetailModal()">
+          <i class="bi bi-x-lg"></i>
+        </button>
+      </div>
+
+      <!-- Loading del detalle -->
+      <div *ngIf="isLoadingDetail" class="modal-body">
+        <div class="loading-container">
+          <div class="spinner"></div>
+          <p>Cargando detalles...</p>
+        </div>
+      </div>
+
+      <div class="modal-body" *ngIf="!isLoadingDetail && selectedEmpleado">
+        <!-- Información Personal -->
+        <div class="detail-section">
+          <h3><i class="bi bi-person-circle"></i> Información Personal</h3>
+          <div class="detail-grid">
+            <div class="detail-item">
+              <label>Nombre Completo:</label>
+              <span>{{ selectedEmpleado.nombre }} {{ selectedEmpleado.apellido }}</span>
+            </div>
+            <div class="detail-item">
+              <label>Carnet de Identidad:</label>
+              <span>{{ selectedEmpleado.ci }}</span>
+            </div>
+            <div class="detail-item">
+              <label>Rol:</label>
+              <span class="rol-badge" [ngClass]="getRolBadgeClass(selectedEmpleado.rol)">
+                {{ getRolLabel(selectedEmpleado.rol) }}
+              </span>
+            </div>
+            <div class="detail-item">
+              <label>Estado:</label>
+              <span class="estado-badge" [ngClass]="selectedEmpleado.isActive ? 'badge-active' : 'badge-inactive'">
+                {{ selectedEmpleado.isActive ? 'Activo' : 'Inactivo' }}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Información Laboral -->
+        <div class="detail-section">
+          <h3><i class="bi bi-briefcase"></i> Información Laboral</h3>
+          <div class="detail-grid">
+            <div class="detail-item">
+              <label>Tipo de Empleado:</label>
+              <span>{{ selectedEmpleado.tipo?.nombre || 'N/A' }}</span>
+            </div>
+            <div class="detail-item">
+              <label>Sueldo:</label>
+              <span class="sueldo-highlight">Bs. {{ selectedEmpleado.sueldo.toFixed(2) }}</span>
+            </div>
+            <div class="detail-item">
+              <label>Fecha de Ingreso:</label>
+              <span>{{ selectedEmpleado.fechaIngreso ? (selectedEmpleado.fechaIngreso | date: 'dd/MM/yyyy') : 'N/A' }}</span>
+            </div>
+            <div class="detail-item full-width" *ngIf="selectedEmpleado.tipo?.descripcion">
+              <label>Descripción del Tipo:</label>
+              <span>{{ selectedEmpleado.tipo?.descripcion }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn-cancel" (click)="closeDetailModal()">
+          Cerrar
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
