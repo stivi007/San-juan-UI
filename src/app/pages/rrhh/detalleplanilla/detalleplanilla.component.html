@@ -8,10 +8,7 @@
       </div>
     </div>
 
-    <div class="search-container" *ngIf="!isSidebarCollapsed">
-      <i class="bi bi-search search-icon"></i>
-      <input type="text" placeholder="Buscar..." class="search-input">
-    </div>
+    
     <div class="usuarios-btn"
       (click)="navigate('rrhh/empleados')"
       *ngIf="currentUser?.rol === 'ADMIN' || currentUser?.rol === 'RRHH'">
